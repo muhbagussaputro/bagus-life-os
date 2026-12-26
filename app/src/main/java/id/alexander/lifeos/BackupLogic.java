@@ -7,7 +7,7 @@ import java.util.*;
 final class BackupLogic {
     static final String FORMAT="bagus-life-os-backup";
     static final int LIMIT=8_000_000;
-    static final String[] CORE={"schema","name","nameMigration","opening","walletOpening","weddingTarget","weddingDate","wake","bed","incomeGoal","dayDone","transactions","sleep","journal","habits","readiness"};
+    static final String[] CORE={"schema","name","nameMigration","opening","walletOpening","weddingTarget","weddingDate","wake","bed","incomeGoal","dayDone","transactions","sleep","journal","habits","readiness","interests"};
     static JSONObject copyFields(JSONObject source,String... keys)throws JSONException{
         JSONObject out=new JSONObject();for(String k:keys)if(source.has(k))out.put(k,source.get(k));return out;
     }

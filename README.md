@@ -1,6 +1,6 @@
-# Bagus Life OS — v1.3.0
+# Bagus Life OS — v1.4.0
 
-Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet hanya untuk pembaruan GitHub.
+Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet untuk pembaruan GitHub dan katalog inspirasi.
 
 ## Mulai memakai APK
 
@@ -18,7 +18,7 @@ Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembar
 - Project Gradle dapat dibuka di Android Studio, dengan SDK platform 35 dan AGP 8.7.3. Build Gradle debug/studio menggunakan signature debug berbeda; jangan instal di atas APK rilis tanpa backup.
 - Skrip build-apk.sh membangun APK rilis dengan Android SDK build-tools 35.0.0, Android platform 35, JRE, Eclipse ECJ 3.39.0, zip dan keytool. Set ANDROID_HOME dan ECJ_JAR sesuai lokasi pada mesin.
 - Folder lokal **private-signing** (tidak masuk Git) memuat private key penandatangan aplikasi personal dan password-nya agar versi berikutnya bisa diperbarui tanpa uninstall. Simpan salinan kunci hanya di penyimpanan privat pemilik; jangan sertakan dalam source bundle publik. Jangan unggah key atau password ke GitHub, baik repository publik maupun privat. APK rilis tidak berisi private key. Jangan mengganti package/signing identity; tingkatkan versionCode untuk update.
-- Format data local JSON schema 1. Penyimpanan melalui SharedPreferences privat. Tidak ada sync cloud, lock biometrik/PIN dalam aplikasi, atau enkripsi ekspor. Internet dipakai hanya oleh updater GitHub; tidak ada pengiriman data keuangan maupun notifikasi transaksi. Perlindungan bergantung pada sandbox aplikasi dan kunci perangkat.
+- Format data local JSON schema 1. Penyimpanan melalui SharedPreferences privat. Tidak ada sync cloud, lock biometrik/PIN dalam aplikasi, atau enkripsi ekspor. Internet dipakai untuk updater dan katalog GitHub; tidak ada pengiriman data keuangan maupun notifikasi transaksi. Perlindungan bergantung pada sandbox aplikasi dan kunci perangkat.
 - Riwayat checklist dihitung berdasarkan definisi rutinitas saat ini; perubahan jadwal atau penghapusan rutinitas dapat mengubah ringkasan historis.
 - Pengingat bergantung pada izin notifikasi dan alarm, pembatasan daya produsen, Do Not Disturb dan force-stop; tanpa izin alarm presisi, waktu mungkin bergeser. Jadwal kembali dipasang saat boot dan perubahan waktu/zona waktu.
 - Tes logika standalone ada di tests/LogicTest.java. Jalankan dengan ECJ/JDK dan library org.json (20240303).
@@ -68,3 +68,10 @@ Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembar
 - Backup mencakup ledger, saldo awal, rutinitas/status, jurnal, tidur, target, readiness, sumber aplikasi, usulan transaksi dan jadwal/riwayat makan tanpa biaya. Tidak mengekspor token, izin sistem, pengaturan akses notifikasi aktif, fingerprint sementara, atau private key. File backup versi sebelumnya tetap dapat diimpor (hanya ledger/setting inti).
 - **Impor backup data** memeriksa struktur dan menampilkan jumlah data sebelum mengganti data di HP; bukan merge. Impor lengkap menghentikan deteksi notifikasi sampai pengguna mengaktifkannya lagi. Backup lokal sebelum impor terakhir dapat dipulihkan, tetapi ikut hilang saat data aplikasi dihapus/uninstall. File yang diekspor di luar penyimpanan aplikasi tetap dapat dipakai kembali.
 - Tes penerimaan HP: sebelum upgrade ekspor data, instal v1.3.0 tanpa uninstall, pastikan saldo/jurnal/rutinitas sama, ekspor ke Downloads, impor ulang, periksa sumber/draft/makan, uji backup lama dan rusak serta tombol pemulihan sebelum impor. Pengecekan rilis versi terbaru dan APK di perangkat nyata belum diverifikasi.
+
+## 1.4.0 • Inspirasi dan refleksi
+Beranda menampilkan satu parafrasa dan pertanyaan refleksi per hari. Pilih minat di Beranda atau Pengaturan. Ketuk nama penulis untuk membuka karya rujukan. Teks Indonesia merupakan interpretasi ringkas, dan pertanyaan ditulis untuk aplikasi. Koleksi awal berisi 24 entri yang dirotasi, enam per topik.
+
+Katalog bersama tersedia di app/src/main/assets/inspirasi.txt pada main. Format UTF-8 per baris adalah topik|tokoh|parafrasa|pertanyaan. Gunakan topik dan tokoh yang terdaftar di Growth.java. Aplikasi meminta seluruh katalog dari raw.githubusercontent.com saat dibuka maksimal sekali per hari secara otomatis, dengan opsi manual dan sakelar di Pengaturan. Permintaan jaringan dapat memperlihatkan IP kepada GitHub. Pilihan topik, catatan, dan analisis tetap lokal. Konten yang diunduh otomatis digunakan saat Beranda dimuat kembali. Katalog bawaan dan cache dapat digunakan offline.
+
+Evaluasi 7, 30, 90 atau 365 hari termasuk hari ini. Aktivitas dihitung dari hari dengan centang, tidur malam berdasarkan tanggal bangun per sesi dan arus uang mengecualikan transfer dan perpindahan tabungan. Saran menggunakan aturan lokal dan bergantung pada kelengkapan pencatatan. Jurnal bisa dicari dari Catatan. Backup mencakup pilihan minat. APK 1.4.0 menggunakan versionCode 6.

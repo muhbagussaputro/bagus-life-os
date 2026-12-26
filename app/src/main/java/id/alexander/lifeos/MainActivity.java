@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
         File pendingUpdate=UpdateClient.readyFile(this);
         if(pendingUpdate.exists())try{UpdateClient.verify(this,pendingUpdate,null);}catch(Exception e){pendingUpdate.delete();}
         render();
-        startupUpdateCheck();
+        startupUpdateCheck();Inspiration.sync(this,false);
     }
     @Override protected void onResume(){super.onResume();if(ready){store.reload();render();handleLaunch();}}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);tab=Math.max(0,Math.min(4,i.getIntExtra("tab",0)));habitDay=LocalDate.now();store.reload();render();handleLaunch();}
@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
         LinearLayout m=vertical();m.setPadding(dp(12),dp(12),dp(12),dp(12));m.setBackground(bg(CARD2,13));add(m,txt(title,12,MUTED,false));gap(m,3);TextView amount=txt(value,18,tint,true);add(m,amount);weight(l,m);
     }
     void home(){
-        add(content,txt("Satu hari lebih terarah, satu langkah lebih dekat.",14,MUTED,false));gap(content,16);
+        inspirationCard();
         LocalDate d=LocalDate.now();int[] p=store.progress(d);
         LinearLayout c=card(content);LinearLayout a=row();weight(a,txt("Rutinitas hari ini",15,MUTED,true));a.addView(txt(pct(p),26,MINT,true));add(c,a);gap(c,8);progress(c,p[1]==0?0:p[0]*100/p[1]);gap(c,6);add(c,txt(p[0]+" dari "+p[1]+" selesai",13,WHITE,false));gap(c,10);button(c,"Buka checklist",true,()->go(1));
         int enabled=0;JSONArray hh=store.arr("habits");for(int i=0;i<hh.length();i++)if(hh.optJSONObject(i).optBoolean("notify"))enabled++;
@@ -273,7 +273,7 @@ public class MainActivity extends Activity {
     }
     String formatMinutes(long n){if(n==0)return "0 jam";return (n/60)+" jam "+(n%60)+" menit";}
     long sleepOn(String day){long total=0;JSONArray a=store.arr("sleep");for(int i=0;i<a.length();i++){JSONObject s=a.optJSONObject(i);if(s.optString("end").startsWith(day))total+=Logic.duration(s.optString("start"),s.optString("end"));}return total;}
-    void notes(){
+    void notes(){button(content,"Cari di arsip jurnal",false,()->journalHistory());
         LinearLayout c=card(content);add(c,txt("Tidur tercatat hari ini",15,MUTED,true));add(c,txt(formatMinutes(sleepOn(Logic.today())),25,MINT,true));notice(c,"Termasuk tidur malam yang berakhir hari ini dan tidur siang.");button(c,"+ Catat sesi tidur",true,()->sleepDialog(null));button(c,"Atur target tidur",false,()->{go(4);sleepGoals();});
         section("Riwayat tidur",null,"");JSONArray a=store.arr("sleep");List<JSONObject> rows=new ArrayList<>();for(int i=0;i<a.length();i++)rows.add(a.optJSONObject(i));rows.sort((x,y)->y.optString("end").compareTo(x.optString("end")));
         c=card(content);if(rows.isEmpty())notice(c,"Belum ada sesi tidur. Catat jam mulai dan bangun.");
@@ -296,10 +296,60 @@ public class MainActivity extends Activity {
             JSONObject o=existing==null?Store.obj("id",Store.id()):existing;Store.put(o,"start",begin);Store.put(o,"end",finish);Store.put(o,"type",type.getSelectedItem().toString());Store.put(o,"note",text(note));if(existing==null)ss.put(o);store.save();return true;
         },existing==null?null:()->store.delete("sleep",existing.optString("id")));
     }
-    void journalDialog(){
-        LinearLayout f=dialogBody();EditText e=input(f,"Jurnal "+journalDay.toString(),store.map("journal").optString(journalDay.toString()),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,true);
-        openDialog("Jurnal harian",f,"Simpan",()->{Store.put(store.map("journal"),journalDay.toString(),text(e));store.save();return true;},null);
+    void inspirationCard(){
+        String[] q=Inspiration.today(this);if(q==null)return;
+        LinearLayout c=card(content),top=row();weight(top,txt(q[0].toUpperCase(new Locale("id","ID"))+"  ·  HARI INI",12,MINT,true));top.addView(action("Minat",false,()->interestDialog()));add(c,top);gap(c,10);
+        TextView quote=txt(q[2],21,WHITE,true);quote.setLineSpacing(dp(3),1f);add(c,quote);gap(c,8);
+        TextView author=txt("Parafrasa • "+q[1]+"  ↗",13,MINT,false);author.setPadding(0,dp(8),0,dp(10));author.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(Growth.source(q[1]))));}catch(Exception e){show("Browser tidak tersedia.");}});add(c,author);
+        divider(c);gap(c,12);add(c,txt(q[3],15,WHITE,false));gap(c,12);button(c,"Tulis refleksi",true,()->{journalDay=LocalDate.now();journalEditor(q[3]);});
+        LinearLayout panel=card(content);add(panel,txt("Perkembanganmu",18,WHITE,true));gap(panel,6);
+        Growth.Stats s=new Growth.Stats(store.data,LocalDate.now(),7);
+        notice(panel,"7 hari terakhir • "+s.active+" hari aktif • "+s.journal+" hari menulis");progress(panel,100*s.active/7);gap(panel,12);
+        add(panel,txt(s.next(7),14,WHITE,false));gap(panel,12);button(panel,"Lihat tren dan evaluasi",false,()->report(30));
     }
+    void interestDialog(){
+        LinearLayout f=dialogBody();notice(f,"Pilih satu atau beberapa topik. Refleksi berganti setiap hari dan akan berulang setelah koleksi habis.");
+        int mask=store.data.optInt("interests",15);CheckBox[] choices=new CheckBox[4];
+        for(int i=0;i<4;i++){CheckBox b=new CheckBox(this);b.setText(Growth.topics[i]);b.setTextColor(WHITE);b.setChecked((mask&(1<<i))!=0);choices[i]=b;add(f,b);}
+        openDialog("Minat saya",f,"Simpan",()->{int selected=0;for(int i=0;i<4;i++)if(choices[i].isChecked())selected|=1<<i;if(selected==0)throw new Exception("Pilih sedikitnya satu topik.");Store.put(store.data,"interests",selected);return store.save();},null);
+    }
+    void report(int days){
+        LocalDate today=LocalDate.now();Growth.Stats s=new Growth.Stats(store.data,today,days),old=new Growth.Stats(store.data,today.minusDays(days),days);
+        LinearLayout f=dialogBody(),period=row();
+        for(int n:new int[]{7,30,90,365}){weight(period,action(n==365?"1 th":n+" h",n==days,()->{activeDialog.dismiss();report(n);}));if(n!=365)hgap(period,4);}add(f,period);gap(f,12);
+        notice(f,today.minusDays(days-1).format(HUMAN)+" – "+today.format(HUMAN));
+        add(f,txt("Hari aktif   "+s.active+" / "+days,17,WHITE,true));progress(f,100*s.active/days);gap(f,6);
+        notice(f,s.checks+" centang • "+s.journal+" hari menulis jurnal");
+        notice(f,"Periode "+days+" hari sebelumnya • "+old.active+" hari aktif, "+old.journal+" hari menulis.");
+        notice(f,"Hari aktif berarti minimal satu centang. Hari kosong berarti belum ada catatan.");
+        gap(f,5);divider(f);gap(f,10);add(f,txt("Arus uang tercatat",16,MINT,true));
+        notice(f,"Masuk  "+Logic.money(s.income)+"\nKeluar  "+Logic.money(s.spent)+"\nSelisih  "+Logic.money(s.income-s.spent)+"\n"+s.daysMoney+" hari dengan pemasukan atau pengeluaran");
+        if(s.biggest>0)notice(f,"Terbesar • "+s.category+"  "+Logic.money(s.biggest));
+        if(old.daysMoney>0)notice(f,"Pengeluaran periode sebelumnya "+Logic.money(old.spent)+" • "+old.daysMoney+" hari tercatat");
+        notice(f,s.nights==0?"Belum ada catatan tidur malam.":"Rata-rata "+formatMinutes(s.minutes/s.nights)+" per sesi • "+s.nights+" sesi tidur malam");
+        if(days==365){add(f,txt("Hari aktif per bulan",16,MINT,true));LocalDate start=today.minusDays(364);for(LocalDate d=start;!d.isAfter(today);d=d.withDayOfMonth(1).plusMonths(1)){
+            LocalDate end=d.withDayOfMonth(d.lengthOfMonth());if(end.isAfter(today))end=today;int count=(int)(end.toEpochDay()-d.toEpochDay()+1),hits=0;
+            for(int i=0;i<count;i++){JSONObject o=store.map("dayDone").optJSONObject(d.plusDays(i).toString());if(o!=null&&o.length()>0)hits++;}
+            notice(f,d.format(DateTimeFormatter.ofPattern("MMM yyyy",new Locale("id","ID")))+"   "+hits+" / "+count);progress(f,100*hits/count);gap(f,7);
+        }}
+        add(f,txt("Langkah berikutnya",16,MINT,true));notice(f,s.next(days));button(f,"Rencanakan besok",true,()->{activeDialog.dismiss();journalDay=today;journalEditor("Langkah besok: "+s.next(days));});
+        openDialog("Evaluasi • "+days+" hari",f,"Tutup",()->true,null);
+    }
+    void journalEditor(String prompt){
+        final String key=journalDay.toString();LinearLayout f=dialogBody();String old=store.map("journal").optString(key);
+        EditText e=input(f,"Jurnal • "+key,old+(prompt.isEmpty()?"":(old.isEmpty()?"":"\n\n")+prompt+"\n"),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,true);
+        e.setMinLines(6);e.setSelection(e.length());
+        button(f,"Tambah panduan refleksi",false,()->{e.append("\nHal baik hari ini:\n\nTantangan dan pelajaran:\n\nSatu langkah besok:\n");e.requestFocus();});
+        openDialog("Jurnal harian",f,"Simpan",()->{if(text(e).isEmpty())throw new Exception("Isi jurnal terlebih dahulu.");Store.put(store.map("journal"),key,text(e));return store.save();},null);
+    }
+    void journalHistory(){
+        LinearLayout f=dialogBody();EditText filter=input(f,"Cari tanggal atau isi jurnal","",InputType.TYPE_CLASS_TEXT,false);LinearLayout results=vertical();add(f,results);
+        ArrayList<String> keys=new ArrayList<>();store.map("journal").keys().forEachRemaining(keys::add);Collections.sort(keys,Collections.reverseOrder());
+        Runnable draw=()->{results.removeAllViews();String needle=text(filter).toLowerCase(Locale.ROOT);for(String k:keys){String value=store.map("journal").optString(k);if(value.trim().isEmpty()||!(k+" "+value).toLowerCase(Locale.ROOT).contains(needle))continue;
+            button(results,k+"\n"+value.substring(0,Math.min(70,value.length())),false,()->{activeDialog.dismiss();journalDay=LocalDate.parse(k);go(3);journalDialog();});}if(results.getChildCount()==0)notice(results,"Belum ada jurnal yang cocok.");};
+        button(f,"Cari",true,draw);draw.run();openDialog("Arsip jurnal",f,"Tutup",()->true,null);
+    }
+    void journalDialog(){journalEditor("");}
     JSONObject readiness(){
         JSONObject o=store.data.optJSONObject("readiness");if(o==null){o=new JSONObject();Store.put(store.data,"readiness",o);}return o;
     }
@@ -309,6 +359,9 @@ public class MainActivity extends Activity {
         openDialog("Persiapan rumah tangga",f,"Simpan",()->{JSONObject next=new JSONObject();for(int j=0;j<checks.length;j++)Store.put(next,""+j,checks[j].isChecked());Store.put(store.data,"readiness",next);store.save();return true;},null);
     }
     void settings(){
+        LinearLayout ic=card(content);add(ic,txt("Inspirasi harian",17,WHITE,true));button(ic,"Pilih minat",false,()->interestDialog());
+        CheckBox cb=new CheckBox(this);cb.setText("Perbarui katalog harian via GitHub");cb.setTextColor(WHITE);cb.setChecked(Inspiration.prefs(this).getBoolean("auto",true));cb.setOnCheckedChangeListener((v,on)->Inspiration.prefs(this).edit().putBoolean("auto",on).apply());add(ic,cb);
+        notice(ic,"Minat dipilih di HP. Sinkronisasi terakhir: "+Inspiration.prefs(this).getString("date","koleksi bawaan"));button(ic,"Perbarui katalog",false,()->Inspiration.sync(this,true));
         LinearLayout c=card(content);add(c,txt("Pembaruan aplikasi",17,WHITE,true));
         notice(c,"Versi terpasang "+UpdateClient.installed(this)+" · "+UpdateLogic.REPO);
         button(c,"Cek pembaruan sekarang",true,()->checkUpdate(true));
@@ -333,7 +386,7 @@ public class MainActivity extends Activity {
         c=card(content);add(c,txt("Pengingat pengeluaran makan",17,WHITE,true));notice(c,"Makan siang "+MealReminders.time(this,0)+" · Makan malam "+MealReminders.time(this,1)+" · hanya jika belum dicatat / belum ditandai tanpa biaya.");button(c,"Atur pengingat makan",false,()->mealSettings());
         c=card(content);add(c,txt("Keuangan & pernikahan",17,WHITE,true));notice(c,"Saldo awal "+Logic.money(store.data.optLong("opening"))+" · Target nikah "+store.data.optString("weddingDate"));button(c,"Atur saldo awal per sumber",false,()->openingDialog());button(c,"Atur target pernikahan & pemasukan",false,()->goalDialog());button(c,"Checklist kesiapan rumah tangga",false,()->readinessDialog());
         c=card(content);add(c,txt("Jadwal tidur",17,WHITE,true));notice(c,store.data.optString("bed")+" → "+store.data.optString("wake"));button(c,"Ubah jadwal",false,()->sleepGoals());
-        c=card(content);add(c,txt("Data & privasi",17,WHITE,true));notice(c,"Data pribadi tetap disimpan di perangkat. Internet hanya untuk pembaruan aplikasi melalui GitHub. Cadangan JSON tidak terenkripsi; simpan pribadi. Termasuk keuangan, rutinitas, jurnal, tidur, usulan transaksi dan pengaturan makan.");button(c,"Unduh backup data",true,()->backup());String last=getSharedPreferences("backup_meta",0).getString("lastExport","");if(!last.isEmpty())notice(c,"Backup terakhir: "+last);button(c,"Impor backup data",false,()->restore());if(BackupStore.hasCheckpoint(this))button(c,"Pulihkan data sebelum impor terakhir",false,()->undoImport());
+        c=card(content);add(c,txt("Data & privasi",17,WHITE,true));notice(c,"Data pribadi tetap disimpan di perangkat. Internet untuk pembaruan aplikasi dan katalog inspirasi melalui GitHub. Cadangan JSON tidak terenkripsi; simpan pribadi. Termasuk keuangan, rutinitas, jurnal, tidur, usulan transaksi dan pengaturan makan.");button(c,"Unduh backup data",true,()->backup());String last=getSharedPreferences("backup_meta",0).getString("lastExport","");if(!last.isEmpty())notice(c,"Backup terakhir: "+last);button(c,"Impor backup data",false,()->restore());if(BackupStore.hasCheckpoint(this))button(c,"Pulihkan data sebelum impor terakhir",false,()->undoImport());
         notice(content,"Bagus Life OS • versi "+UpdateClient.installed(this)+" · Android 8 ke atas");
     }
     void startupUpdateCheck(){
