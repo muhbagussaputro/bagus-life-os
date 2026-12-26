@@ -58,6 +58,17 @@ public class FinanceTest {
         check(notif("DANA","DANA","Belum menerima uang","Rp50.000")==null,"negated incoming");
         check(notif("Gojek",FinanceLogic.UNKNOWN,"Pembayaran berhasil","Rp14.000 via GoPay").optString("account").equals("GoPay"),"explicit GoPay in Gojek");
         check(notif("Shopee",FinanceLogic.UNKNOWN,"Pembayaran telah diterima","Rp25.000").optString("type").equals("review"),"ambiguous acknowledgment");
+        for(String msg:new String[]{"Kamu berhasil mengirim Rp15.000 ke Budi","Kamu menerima Rp15.000 dari Budi","Transfer berhasil Rp15.000 ke Budi","Saldo ShopeePay bertambah Rp15.000","Transfer Rp15.000 telah diterima","Berhasil kirim uang sebesar Rp15.000","Kamu menerima transfer sebesar Rp15.000"}){
+            JSONObject entry=notif("ShopeePay","ShopeePay","ShopeePay",msg);
+            check(entry!=null&&entry.optLong("amount")==15000&&"review".equals(entry.optString("type"))&&!entry.toString().contains("Budi"),"ShopeePay sanitized review "+msg);
+        }
+        check(notif("Shopee",FinanceLogic.UNKNOWN,"ShopeePay","Kamu menerima Rp15.000 dari Budi").optString("account").equals("ShopeePay"),"Shopee wallet");
+        for(String msg:new String[]{"OTP transfer berhasil Rp15.000","Transfer tertunda Rp15.000","Transfer gagal Rp15.000","Transfer belum berhasil Rp15.000","Pesanan dikirim Rp15.000","Promo transfer Rp15.000","Permintaan transfer Rp15.000","Transfer sedang diproses Rp15.000","Transfer dijadwalkan Rp15.000","Transfer dibatalkan Rp15.000"}){
+            check(notif("ShopeePay","ShopeePay","",msg)==null&&FinanceLogic.replayCandidate("ShopeePay","ShopeePay","",msg,DATE)==null,"ignore "+msg);
+        }
+        check(FinanceLogic.replayCandidate("ShopeePay","ShopeePay","Transfer","Rp15.000",DATE).optString("type").equals("review"),"manual recovery needs review");
+        check(FinanceLogic.replayCandidate("ShopeePay","ShopeePay","Transfer","Rp15.000 dan Rp25.000",DATE)==null,"multiple amounts not recovered");
+        check(FinanceLogic.recentNotification(1,86400000)&&!FinanceLogic.recentNotification(1,86400001)&&!FinanceLogic.recentNotification(7,6),"24h scan cutoff");
         JSONObject simulated=notif("Simulasi",FinanceLogic.UNKNOWN,"Simulasi Life OS • QRIS berhasil","Rp12.500 ke warung • Hanya uji, tanpa perubahan saldo");
         check(simulated!=null&&simulated.optLong("amount")==12500&&simulated.optString("type").equals("expense")&&simulated.optString("channel").equals("QRIS"),"local probe payload");
         JSONObject seen=new JSONObject().put("f",1000);

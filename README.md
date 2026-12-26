@@ -1,6 +1,14 @@
-# Bagus Life OS — v1.5.1
+# Bagus Life OS — v1.5.2
 
 Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet untuk pembaruan GitHub dan katalog inspirasi.
+
+## Transfer ShopeePay dan pemeriksaan ulang di versi 1.5.2
+
+1. Biarkan notifikasi transaksi di panel Android. Di Atur → Deteksi notifikasi transaksi, pilih Shopee dan ShopeePay. Periksa akses notifikasi, status layanan dan izin mengirim pemberitahuan.
+2. Ketuk **Periksa notif aktif**. Android hanya menyediakan notifikasi yang masih aktif. Life OS membatasi pemeriksaan pada aplikasi yang dipilih dan 24 jam terakhir. Jika layanan belum tersambung, tombol juga meminta Android menyambungkannya kembali. Coba lagi setelah status aktif.
+3. Buka Uang → Tinjau. Cocokkan dengan mutasi asli sebelum menyimpan. Pilih Pindah saldo untuk perpindahan uang antar akun sendiri, lalu atur sumber dan tujuan. Pastikan satu transfer hanya dicatat sekali jika Shopee dan bank mengirim notifikasi terpisah.
+
+Pemeriksaan ulang dapat menghasilkan usulan yang belum terbukti sukses. Tidak ada perubahan saldo otomatis. Notifikasi yang dihapus, disembunyikan sistem, atau tersaring tidak dapat dipulihkan lewat tombol ini. Jika perlu, catat manual dari riwayat resmi. Pemrosesan notifikasi keuangan berjalan di latar belakang. Hasil pemeriksaan berisi jumlah dan status tanpa isi pesan. Pengujian lokal memakai contoh sintetis.
 
 ## Tombol ringkas dan deteksi pembayaran di versi 1.5.1
 
@@ -19,7 +27,7 @@ Deteksi mengandalkan teks notifikasi yang diterima di HP. Format tak dikenal, no
 
 ## Tampilan dan pengingat
 
-Pasang Bagus-Life-OS-v1.5.1.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 8, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
+Pasang Bagus-Life-OS-v1.5.2.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 9, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
 
 - Beranda menampilkan inspirasi, progres hari ini dan rutinitas paling awal yang belum selesai. Ketuk tanda centang untuk menyelesaikannya. Buka Rutin untuk membatalkan centang atau menyaring tugas yang tersisa.
 - Ketuk Belanja, Jurnal, Tidur atau Tren untuk mencatat dan mengevaluasi hari. Ketuk batang grafik mingguan untuk membuka daftar pada tanggal itu.

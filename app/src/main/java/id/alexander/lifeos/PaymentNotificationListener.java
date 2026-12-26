@@ -16,6 +16,49 @@ public class PaymentNotificationListener extends NotificationListenerService {
     private static final String PROBE="lifeos.payment.probe";
     private static final int PROBE_ID=21;
     private static volatile boolean connected;
+    private static volatile PaymentNotificationListener current;
+    private static final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final Handler main=new Handler(Looper.getMainLooper());
+    private static volatile String diagnostic="";
+    private static boolean scanning;
+    static String diagnostic(){return diagnostic;}
+    static void clearDiagnostic(){diagnostic="";probeResult="";probeStart=0;}
+    static void scan(Context context){
+        Context c=context.getApplicationContext();
+        if(scanning||!FinanceInbox.capture(c)||!FinanceInbox.listenerAllowed(c))return;
+        PaymentNotificationListener live=current;
+        if(live==null){
+            diagnostic="Layanan belum tersambung. Coba lagi setelah status aktif.";
+            try{requestRebind(new android.content.ComponentName(c,PaymentNotificationListener.class));}
+            catch(RuntimeException ignored){diagnostic="Periksa izin akses notifikasi Android.";}
+            refresh(c);return;
+        }
+        scanning=true;diagnostic="Memeriksa notifikasi yang masih tampil…";refresh(c);
+        worker.execute(()->{
+            String result;
+            try{
+                int matches=0,added=0,duplicates=0,full=0;
+                StatusBarNotification[] all=live.getActiveNotifications();
+                if(all==null||current!=live)throw new IllegalStateException();
+                long now=System.currentTimeMillis();
+                for(StatusBarNotification item:all){
+                    if(item==null||!FinanceLogic.recentNotification(item.getPostTime(),now))continue;
+                    int outcome=live.process(item,true);
+                    if(outcome==0)continue;
+                    matches++;
+                    if(outcome==2)added++;
+                    if(outcome==3)duplicates++;
+                    if(outcome==4)full++;
+                }
+                result=matches==0?"Tidak ada notifikasi aktif 24 jam terakhir dari aplikasi terpilih. Periksa pilihan Shopee dan ShopeePay.":
+                    "Diperiksa "+matches+" • Usulan baru "+added+" • Sudah dibaca "+duplicates+
+                    " • Dilewati "+(matches-added-duplicates-full)+(full>0?" • Gagal disimpan "+full:"")+
+                    (added>0?" • Buka Uang → Tinjau.":"");
+            }catch(RuntimeException e){result="Pemeriksaan terhenti. Cek akses notifikasi lalu coba lagi.";}
+            final String summary=result;
+            main.post(()->{scanning=false;if(FinanceInbox.capture(c)){diagnostic=summary;refresh(c);}});
+        });
+    }
     private static long probeStart;
     private static String probeResult="";
 
@@ -23,13 +66,13 @@ public class PaymentNotificationListener extends NotificationListenerService {
         c.getSharedPreferences("lifeos",0).edit().putLong("financeEvent",System.nanoTime()).apply();
     }
     @Override public void onListenerConnected(){
-        super.onListenerConnected();connected=true;refresh(this);
+        super.onListenerConnected();current=this;connected=true;refresh(this);
     }
     @Override public void onListenerDisconnected(){
-        connected=false;refresh(this);super.onListenerDisconnected();
+        if(current==this){connected=false;current=null;refresh(this);}super.onListenerDisconnected();
     }
     @Override public void onDestroy(){
-        connected=false;refresh(this);super.onDestroy();
+        if(current==this){connected=false;current=null;refresh(this);}super.onDestroy();
     }
     static String status(Context c){
         if(!FinanceInbox.capture(c))return "Deteksi mati";
@@ -63,30 +106,66 @@ public class PaymentNotificationListener extends NotificationListenerService {
     }
     @Override public void onNotificationPosted(StatusBarNotification sbn){
         if(sbn==null||!FinanceInbox.capture(this))return;
-        Notification n=sbn.getNotification();
-        if(n==null||n.extras==null||(n.flags&(Notification.FLAG_GROUP_SUMMARY|Notification.FLAG_ONGOING_EVENT))!=0)return;
+        if(getPackageName().equals(sbn.getPackageName())){
+            if(sbn.getId()==PROBE_ID&&PROBE.equals(sbn.getTag()))process(sbn,false);
+            return;
+        }
+        if(FinanceInbox.source(this,sbn.getPackageName())==null)return;
+        worker.execute(()->{
+            int result=process(sbn,false);
+            if(result==0)return;
+            main.post(()->{
+                if(!FinanceInbox.capture(this))return;
+                diagnostic=result==2?"Usulan baru tersedia di Uang → Tinjau.":result==3?"Notifikasi ini sudah diperiksa.":
+                    result==4?"Usulan gagal disimpan. Cek kapasitas kotak usulan.":"Notifikasi dilewati. Format belum dikenali, ringkasan, atau disaring demi keamanan.";
+                if(result==2||result==4)refresh(this);
+            });
+        });
+    }
+    // 0 unrelated, 1 filtered, 2 added, 3 duplicate, 4 storage failure.
+    private int process(StatusBarNotification sbn,boolean replay){
+        if(current!=this||!FinanceInbox.capture(this))return 0;
         boolean self=getPackageName().equals(sbn.getPackageName());
-        if(self&&(sbn.getId()!=PROBE_ID||!PROBE.equals(sbn.getTag())||probeStart==0||n.when!=probeStart))return;
+        if(self&&replay)return 0;
         JSONObject source=self?null:FinanceInbox.source(this,sbn.getPackageName());
-        if(!self&&source==null)return;
+        if(!self&&source==null)return 0;
+        try{return parse(sbn,replay,self,source);}catch(RuntimeException ex){return 1;}
+    }
+    private int parse(StatusBarNotification sbn,boolean replay,boolean self,JSONObject source){
+        Notification n=sbn.getNotification();
+        if(n==null||n.extras==null||(n.flags&(Notification.FLAG_GROUP_SUMMARY|Notification.FLAG_ONGOING_EVENT))!=0)return 1;
+        if(self&&(sbn.getId()!=PROBE_ID||!PROBE.equals(sbn.getTag())||probeStart==0||n.when!=probeStart))return 1;
+        if(!self&&source==null)return 1;
         Bundle b=n.extras;
         String title=value(b,Notification.EXTRA_TITLE);
         String shortText=value(b,Notification.EXTRA_TEXT),bigText=value(b,Notification.EXTRA_BIG_TEXT);
         String sub=value(b,Notification.EXTRA_SUB_TEXT),bigTitle=value(b,Notification.EXTRA_TITLE_BIG);
-        if(title.length()+shortText.length()+bigText.length()+sub.length()+bigTitle.length()>8000)return;
+        if(title.length()+shortText.length()+bigText.length()+sub.length()+bigTitle.length()>8000)return 1;
         String message=bigText.trim().isEmpty()?shortText:bigText;
         CharSequence[] lines=b.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
         if(lines!=null){
             // Never combine separate transactions from a digest.
-            if(lines.length>1)return;
+            if(lines.length>1){
+                if(lines.length>6||!message.trim().isEmpty())return 1;
+                StringBuilder body=new StringBuilder();
+                for(CharSequence line:lines){
+                    if(line==null||body.length()+line.length()>4000)return 1;
+                    body.append(line).append(' ');
+                }
+                message=body.toString();
+                if(FinanceLogic.currencyAmounts(message).size()!=1)return 1;
+            }
             if(lines.length==1&&lines[0]!=null){
                 String line=lines[0].toString();
-                if(line.length()>4000||FinanceLogic.rejected(FinanceLogic.normalize(line)))return;
+                if(line.length()>4000||FinanceLogic.rejected(FinanceLogic.normalize(line)))return 1;
                 if(message.trim().isEmpty())message=line;
             }
         }
-        if(FinanceLogic.rejected(FinanceLogic.normalize(shortText+" "+sub+" "+bigTitle)))return;
+        if(FinanceLogic.rejected(FinanceLogic.normalize(shortText+" "+sub+" "+bigTitle)))return 1;
         if(title.isEmpty())title=bigTitle;
+        if(!bigTitle.isEmpty()&&!title.equals(bigTitle))title=title+" "+bigTitle;
+        if(!shortText.trim().isEmpty()&&!bigText.trim().isEmpty()&&!bigText.contains(shortText)&&
+            FinanceLogic.currencyAmounts(bigText).isEmpty())message=shortText+" "+bigText;
         String day=Instant.ofEpochMilli(sbn.getPostTime()).atZone(ZoneId.systemDefault()).toLocalDate().toString();
         JSONObject draft=FinanceLogic.notification(self?"Simulasi":source.optString("label"),
             self?FinanceLogic.UNKNOWN:source.optString("account"),title,message,day);
@@ -97,11 +176,20 @@ public class PaymentNotificationListener extends NotificationListenerService {
                 ?"Uji berhasil • QRIS Rp12.500 terbaca. Saldo tetap."
                 :"Notifikasi uji masuk, tetapi formatnya tidak terbaca.";
             getSystemService(NotificationManager.class).cancel(PROBE,PROBE_ID);
-            refresh(this);return;
+            refresh(this);return 1;
         }
-        if(draft==null)return;
+        if(draft==null&&replay)draft=FinanceLogic.replayCandidate(source.optString("label"),source.optString("account"),title,message,day);
+        if(draft==null)return 1;
         String fingerprint=FinanceInbox.hash(sbn.getPackageName()+"|"+sbn.getKey()+"|"
             +FinanceLogic.normalize(title)+"|"+FinanceLogic.normalize(message));
-        if(FinanceInbox.add(this,draft,fingerprint,true)!=null)refresh(this);
+        String event=FinanceInbox.hash(fingerprint+"|"+sbn.getPostTime());
+        synchronized(FinanceInbox.class){
+            if(current!=this||!FinanceInbox.capture(this)||FinanceInbox.source(this,sbn.getPackageName())==null)return 0;
+            JSONObject seen=FinanceInbox.object(this,"seen");
+            if(seen.has(event)||FinanceLogic.repeat(seen,fingerprint,System.currentTimeMillis())||
+                (replay&&FinanceLogic.recentNotification(seen.optLong(fingerprint),System.currentTimeMillis())))return 3;
+            if(FinanceInbox.drafts(this).length()>=200)return 4;
+            return FinanceInbox.add(this,draft,fingerprint,!replay,event,replay)!=null?2:4;
+        }
     }
 }

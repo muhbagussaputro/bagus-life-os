@@ -105,16 +105,42 @@ public final class FinanceLogic {
         long age=now-seen.optLong(fingerprint);
         return age>=0&&age<600000L;
     }
+    // The marketplace also sends shipping notices. Restrict wallet wording to the wallet context.
+    static boolean walletTransfer(String provider,String s){
+        if(!"ShopeePay".equals(provider)&&!("Shopee".equals(provider)&&has(s,"\\bshopee\\s*pay\\b")))return false;
+        if(has(s,"\\b(paket|barang|pesanan|pengiriman barang|resi|cod|hadiah|bonus|cashback|undang|klaim|dapatkan|kesempatan|berkesempatan|promo|poin|koin|gratis|minta|tagih|yuk|akan|belum|jika|tidak|jangan|segera|silakan|coba|diproses|tertunda|dijadwalkan|dikembalikan|dibatalkan|permintaan)\\b"))return false;
+        String money="(?:rp\\.?|idr)\\s*\\d";
+        return has(s,"\\b(?:berhasil|sukses|telah|sudah) (?:kirim|mengirim(?:kan)?|mentransfer|transfer|terkirim|dikirim(?:kan)?)(?: (?:uang|dana|saldo))?(?: (?:sebesar|senilai|sejumlah))? "+money)
+            ||has(s,"\\b(?:kamu|anda|telah|sudah|berhasil) (?:terima|menerima|mendapat kiriman)(?: (?:uang|saldo|dana|transfer|shopeepay))?(?: (?:sebesar|senilai|sejumlah))? "+money)
+            ||has(s,"\\b(?:transfer|kiriman uang|saldo shopeepay|dana|uang)\\b.{0,100}\\b(?:diterima|masuk|terkirim|bertambah|sukses|berhasil)\\b")
+            ||has(s,"\\b(?:mengirimkan|mengirim|mentransfer) (?:kamu |anda )?"+money+"[^\\n]{0,55}\\bke (?:kamu|anda|akunmu|shopeepaymu)\\b")
+            ||has(s,"\\b(?:berhasil|sukses) (?:kirim uang|mengirim uang|mentransfer|transfer)\\b");
+    }
+    static JSONObject replayCandidate(String provider,String account,String title,String message,String day){
+        String s=normalize(title+" "+message);
+        if(s.length()>4000||rejected(s)||has(s,"\\b(akan|belum|jika|tidak|batal|diproses|tertunda|dijadwalkan|pengiriman|promo|diskon|hadiah|bonus|cashback|tagihan|minta|permintaan|klaim|paket|pesanan|scan|pindai|kode|verifikasi|gratis|yuk|segera|jangan|silakan|coba|warning|waspada|biaya admin|pengingat)\\b"))return null;
+        if(!has(s,"\\b(transfer|kirim uang|terima uang|menerima|diterima|mengirimkan|terkirim|mengirim|dikirim|kredit|debit|debet|didebet|dikreditkan|didebit|pemasukan|pengeluaran|uang masuk|saldo masuk|saldo keluar)\\b"))return null;
+        List<Long> a=currencyAmounts(s);
+        if(a.size()!=1||a.get(0)<=0)return null;
+        return json("parser",2,"type","review","amount",a.get(0),"account",validAccount(account)?account:UNKNOWN,
+            "dest",UNKNOWN,"category","Umum","meal",MEALS[0],"note","Periksa mutasi asli","date",day,"source",provider,"channel","Notifikasi");
+    }
+    static boolean recentNotification(long posted,long now){
+        return posted>0&&posted<=now&&now-posted<86400000L;
+    }
     static JSONObject notification(String provider,String defaultAccount,String title,String message,String day){
         String s=normalize((title==null?"":title)+" "+(message==null?"":message));
         if(s.length()>4000||rejected(s))return null;
+        boolean wallet=walletTransfer(provider,s);
+        if(has(s,"\\b(?:transfer|kirim|terima|mengirim|menerima|dikirim|uang|saldo)\\b")&&
+            has(s,"\\b(?:belum|tidak|akan|jika|tertunda|dijadwalkan|diproses|ditangguhkan|gagal|dibatalkan)\\b"))return null;
         boolean credited=has(s,"\\b(telah|sudah|berhasil) dikredit(?:kan)?\\b");
         boolean debited=has(s,"\\b(telah|sudah|berhasil) (?:didebet|didebit)(?:kan)?\\b");
         boolean incoming=has(s,"\\b(uang masuk|transfer masuk|dana masuk|saldo bertambah|payment received|received money|menerima (?:transfer|uang|pembayaran)|pembayaran masuk|pengembalian dana berhasil|refund berhasil)\\b");
         boolean completed=has(s,"\\b(berhasil|sukses|success(?:ful(?:ly)?)?|completed|paid|telah dibayar|sudah dibayar|pembayaran (?:qris )?(?:telah |sudah )?diterima)\\b");
-        if(!incoming&&!credited&&!debited&&!completed)return null;
+        if(!wallet&&!incoming&&!credited&&!debited&&!completed)return null;
         if(has(s,"\\b(belum|tidak|bukan|akan|jika|bila) (?:ada )?(?:menerima|diterima|dikreditkan|didebet|didebit|transfer masuk|uang masuk|saldo bertambah|pembayaran berhasil)\\b"))return null;
-        if(!incoming&&!credited&&!debited&&!has(s,"\\b(transaksi|pembayaran|bayar|qris|transfer|top[ -]?up|isi saldo|tarik tunai|uang masuk|dibayar|debit|debet|payment|refund|received money|pemasukan|purchase)\\b"))return null;
+        if(!wallet&&!incoming&&!credited&&!debited&&!has(s,"\\b(transaksi|pembayaran|bayar|qris|transfer|top[ -]?up|isi saldo|tarik tunai|uang masuk|dibayar|debit|debet|payment|refund|received money|pemasukan|purchase)\\b"))return null;
         if(has(s,"\\b(scan|pindai|memindai)\\b")&&!has(s,"\\b(pembayaran|bayar|dibayar|paid|payment)\\b"))return null;
         String type=inferType(s);
         boolean topUp=has(s,"\\b(top[ -]?up|isi saldo)\\b");
@@ -125,11 +151,15 @@ public final class FinanceLogic {
         else if(has(s,"\\bpembayaran (?:qris )?(?:telah |sudah )?diterima\\b"))type="review";
         else if(has(s,"\\btransfer\\b")&&!has(s,"pembayaran|bayar|qris|purchase"))type="transfer";
         else if(debited||has(s,"\\b(dibayar|payment successful|payment completed|debet)\\b"))type="expense";
+        if(wallet&&!topUp&&!has(s,"\\b(qris|pembayaran|bayar|tarik tunai)\\b")){
+            // A transfer may be between the user's own accounts. Do not infer income/expense.
+            type="review";
+        }
         String inferred=defaultAccount;
         if(UNKNOWN.equals(defaultAccount)&&has(s,"shopee\\s*pay"))inferred="ShopeePay";
         if("Gojek".equals(provider)&&UNKNOWN.equals(defaultAccount)&&has(s,"\\bgo\\s*pay\\b"))inferred="GoPay";
         if(!validAccount(inferred))inferred=UNKNOWN;
-        String note=type.equals("review")?"Periksa jenis transaksi":has(s,"\\bqris\\b")?"Pembayaran QRIS":type.equals("transfer")?"Transfer / top up":type.equals("income")?"Pemasukan terdeteksi":"Transaksi terdeteksi";
+        String note=wallet&&type.equals("review")?"Transfer ShopeePay":type.equals("review")?"Periksa jenis transaksi":has(s,"\\bqris\\b")?"Pembayaran QRIS":type.equals("transfer")?"Transfer / top up":type.equals("income")?"Pemasukan terdeteksi":"Transaksi terdeteksi";
         if(provider.equals("Shopee")&&!has(s,"shopee\\s*pay"))inferred=UNKNOWN;
         List<Long> amounts=currencyAmounts(s);
         // A reference without a nominal, or a balance alone, is not a payment amount.

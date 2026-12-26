@@ -345,6 +345,11 @@ public class MainActivity extends Activity {
         add(c,inbox);
         notice(c,PaymentNotificationListener.status(this)+"  ·  "+count+" menunggu");
         if(count>=200)notice(c,"Tinjau atau hapus usulan lama agar transaksi baru bisa diterima.");
+        if(FinanceInbox.capture(this)&&FinanceInbox.listenerAllowed(this)){
+            button(c,"Periksa notif aktif",false,()->PaymentNotificationListener.scan(this));
+            String diagnostic=PaymentNotificationListener.diagnostic();
+            if(!diagnostic.isEmpty())notice(c,diagnostic);
+        }
         if(count>0)button(c,"Tinjau ("+count+")",true,this::inboxDialog);
         else button(c,"Atur deteksi",false,()->openSettings("Deteksi notifikasi transaksi"));
         button(c,"Tempel catatan",false,this::importDialog);
@@ -383,6 +388,8 @@ public class MainActivity extends Activity {
         JSONObject initial=existing!=null?existing:proposal;
         LinearLayout f=dialogBody();
         if(inbox){notice(f,"Usulan dari "+initial.optString("source","Notifikasi")+" · Periksa nominal, jenis, sumber uang dan kategori sebelum menyimpan.");if("review".equals(initial.optString("type")))notice(f,"Jenis transaksi belum bisa dideteksi. Pilih sendiri.");if(initial.optLong("amount")==0)notice(f,"Nominal belum pasti. Masukkan jumlah yang sesuai.");}
+        if(inbox&&"Transfer ShopeePay".equals(initial.optString("note")))
+            notice(f,"Dari orang lain? Pilih Pemasukan. Untuk belanja atau kirim ke orang lain, pilih Pengeluaran. Antar akun milikmu sendiri, pilih Pindah saldo dan periksa sumber serta tujuan.");
         boolean uncertain=inbox&&initType==TYPES.length;
         String[] choices=uncertain?Arrays.copyOf(TYPES,TYPES.length+1):TYPES;
         if(uncertain)choices[TYPES.length]="Pilih jenis transaksi";
@@ -656,6 +663,11 @@ public class MainActivity extends Activity {
                     if(FinanceInbox.listenerAllowed(this))render();else openListener();
                 }));
         }else{
+            button(c,"Periksa notif aktif",true,()->PaymentNotificationListener.scan(this));
+            notice(c,"Periksa ulang notifikasi aplikasi terpilih yang masih tampil dari 24 jam terakhir. Tidak mengubah saldo.");
+            String diagnostic=PaymentNotificationListener.diagnostic();
+            if(!diagnostic.isEmpty()){add(c,txt(diagnostic,14,MINT,true));gap(c,8);}
+            if(FinanceInbox.drafts(this).length()>0)button(c,"Tinjau usulan",false,this::inboxDialog);
             if(alerts)button(c,"Uji deteksi",true,()->PaymentNotificationListener.test(this));
             else button(c,"Izinkan notifikasi",true,()->{
                 if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestNotifications();
@@ -669,7 +681,7 @@ public class MainActivity extends Activity {
         button(c,"Pilih aplikasi",false,this::sourcesDialog);
         button(c,"+ Sumber",false,this::addSourceDialog);
         if(active)button(c,"Matikan deteksi",false,()->{
-            FinanceInbox.setCapture(this,false);render();show("Deteksi mati. Izin sistem dapat dicabut di akses notifikasi Android.");
+            FinanceInbox.setCapture(this,false);PaymentNotificationListener.clearDiagnostic();render();show("Deteksi mati. Izin sistem dapat dicabut di akses notifikasi Android.");
         });
         if(!active&&allowed)button(c,"Akses Android",false,this::openListener);
     }
