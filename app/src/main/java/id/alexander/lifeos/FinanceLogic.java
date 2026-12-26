@@ -14,7 +14,7 @@ public final class FinanceLogic {
     static final String[] APP_LABELS={"BRImo","Shopee","ShopeePay","DANA","GoPay","OVO","LinkAja","Gojek"};
     static final String[] APP_ACCOUNTS={"BRI / BRImo",UNKNOWN,"ShopeePay","DANA","GoPay","OVO","LinkAja",UNKNOWN};
     static final long MAX=1000000000000L;
-    private static final Pattern CURRENCY=Pattern.compile("(?i)(?:\\b(?:rp|idr)\\.?\\s*)([0-9]+(?:[.,][0-9]+|[ \u00a0]\\d{3}(?!\\d))*(?:\\s*(?:ribu|rb|k))?)|(?<![\\p{L}\\d])([0-9]+(?:[.,][0-9]+)*\\s*(?:ribu|rb|k))\\b");
+    private static final Pattern CURRENCY=Pattern.compile("(?i)(?:\\b(?:rp|idr)\\.?\\s*)([0-9]+(?:[.,][0-9]+|[ \u00a0]\\d{3}(?!\\d))*(?:\\s*(?:ribu|rb|k)\\b)?)|(?<![\\p{L}\\d])([0-9]+(?:[.,][0-9]+)*\\s*(?:ribu|rb|k))\\b");
     private static final Pattern ISO=Pattern.compile("\\b(\\d{4}-\\d{2}-\\d{2})\\b");
     private static final Pattern DMY=Pattern.compile("\\b(\\d{1,2})/(\\d{1,2})/(\\d{4})\\b");
     private static final Pattern TIME=Pattern.compile("\\b\\d{1,2}:\\d{2}(?::\\d{2})?\\b");
@@ -46,16 +46,17 @@ public final class FinanceLogic {
         }catch(Exception e){return 0;}
     }
     static boolean secretOrUnsafe(String s){
-        return has(s,"\\b(otp|pin|mpin|password|passcode|cvv|cvc|verifikasi|verification|kode keamanan|kode rahasia|one.time|login|masuk akun|kata sandi|jangan bagikan)\\b");
+        return has(s,"\\b(otp|pin|mpin|m-pin|passkey|password|passcode|cvv|cvc|verifikasi|verification|kode keamanan|kode rahasia|kode akses|kode masuk|security code|authentication code|one.time|login|masuk akun|kata sandi|jangan bagikan)\\b");
     }
     static List<Long> currencyAmounts(String s){
         Matcher m=CURRENCY.matcher(s);List<Long> a=new ArrayList<>();
         while(m.find()){
-            String group=m.group(1)!=null?m.group(1):m.group(2);long n=parseNominal(group);
-            if(n==0){a.add(0L);continue;}
-            String before=lower(s.substring(Math.max(0,m.start()-32),m.start()));
+            String group=m.group(1)!=null?m.group(1):m.group(2);
+            String before=lower(s.substring(Math.max(0,m.start()-55),m.start()));
             // Exclude clearly labeled remaining balances/fees, not a standalone number.
-            if(has(before,"(?:saldo\\s+(?:akhir|tersisa|saat ini|anda|kamu)|sisa saldo|remaining balance|balance|biaya admin|admin fee)\\s*[:=]?\\s*$"))continue;
+            if(has(before,"(?:saldo(?:\\s+(?:akhir|tersisa|saat ini|anda|kamu|tersedia|sekarang|terakhir))?|sisa saldo|remaining balance|balance|biaya (?:admin(?:istrasi)?|layanan|transaksi|transfer)|admin(?: fee)?|fee|cashback|ongkir|diskon)(?:\\s+sebesar)?\\s*[:=]?\\s*$")
+                    &&!has(before,"(?:isi|top[ -]?up) saldo\\s*[:=]?\\s*$"))continue;
+            long n=parseNominal(group);
             a.add(n);
         }
         return a;
@@ -93,23 +94,50 @@ public final class FinanceLogic {
         if(has(s,"\\b(pengeluaran|expense|keluar|bayar|pembayaran|paid|beli|belanja|jajan|makan|sarapan|ngopi|bensin|parkir|qris|debit|purchase|biaya|tagihan)\\b")||s.startsWith("-"))return "expense";
         return "review";
     }
+    static String normalize(String text){
+        return lower(text).replace('\u00a0',' ').replace('\u202f',' ').replaceAll("\\s+"," ");
+    }
+    static boolean rejected(String s){
+        return secretOrUnsafe(s)||has(s,"\\b(gagal|pending|menunggu|sedang diproses|dalam proses|akan diproses|diproses lebih lanjut|processing|on hold|belum (?:dibayar|berhasil|sukses|selesai|lunas)|tidak (?:berhasil|sukses|dapat diproses)|dibatalkan|ditolak|batal|kedaluwarsa|expired|failed|declined|cancelled|canceled|unpaid|unsuccessful|not (?:successful|paid|completed)|permintaan|promo|voucher|flash sale|diskon|pesanan dikirim|paket tiba|akan jatuh tempo|tagihan baru|ingat bayar|segera bayar|bayar sekarang)\\b");
+    }
+    static boolean repeat(JSONObject seen,String fingerprint,long now){
+        if(fingerprint==null||!seen.has(fingerprint))return false;
+        long age=now-seen.optLong(fingerprint);
+        return age>=0&&age<600000L;
+    }
     static JSONObject notification(String provider,String defaultAccount,String title,String message,String day){
-        String s=lower((title==null?"":title)+" "+(message==null?"":message));
-        if(secretOrUnsafe(s)||has(s,"\\b(gagal|pending|menunggu|belum (?:dibayar|berhasil|sukses)|tidak (?:berhasil|sukses)|dibatalkan|kedaluwarsa|expired|failed|unpaid|unsuccessful|not successful|permintaan|promo|voucher|flash sale|diskon|pesanan dikirim|paket tiba|akan jatuh tempo|tagihan baru)\\b"))return null;
-        // Require transaction-oriented and completion-oriented text; an advertisement or QR scan alone never qualifies.
-        if(!has(s,"\\b(berhasil|sukses|success(?:ful)?|completed|paid|telah dibayar|sudah dibayar|pembayaran diterima|uang masuk|transfer masuk|saldo bertambah|payment received|received money|refund berhasil)\\b"))return null;
-        if(!has(s,"\\b(transaksi|pembayaran|bayar|qris|transfer|top[ -]?up|isi saldo|tarik tunai|uang masuk|saldo|dibayar|debit|payment|refund|received money|pemasukan|purchase)\\b"))return null;
+        String s=normalize((title==null?"":title)+" "+(message==null?"":message));
+        if(s.length()>4000||rejected(s))return null;
+        boolean credited=has(s,"\\b(telah|sudah|berhasil) dikredit(?:kan)?\\b");
+        boolean debited=has(s,"\\b(telah|sudah|berhasil) (?:didebet|didebit)(?:kan)?\\b");
+        boolean incoming=has(s,"\\b(uang masuk|transfer masuk|dana masuk|saldo bertambah|payment received|received money|menerima (?:transfer|uang|pembayaran)|pembayaran masuk|pengembalian dana berhasil|refund berhasil)\\b");
+        boolean completed=has(s,"\\b(berhasil|sukses|success(?:ful(?:ly)?)?|completed|paid|telah dibayar|sudah dibayar|pembayaran (?:qris )?(?:telah |sudah )?diterima)\\b");
+        if(!incoming&&!credited&&!debited&&!completed)return null;
+        if(has(s,"\\b(belum|tidak|bukan|akan|jika|bila) (?:ada )?(?:menerima|diterima|dikreditkan|didebet|didebit|transfer masuk|uang masuk|saldo bertambah|pembayaran berhasil)\\b"))return null;
+        if(!incoming&&!credited&&!debited&&!has(s,"\\b(transaksi|pembayaran|bayar|qris|transfer|top[ -]?up|isi saldo|tarik tunai|uang masuk|dibayar|debit|debet|payment|refund|received money|pemasukan|purchase)\\b"))return null;
+        if(has(s,"\\b(scan|pindai|memindai)\\b")&&!has(s,"\\b(pembayaran|bayar|dibayar|paid|payment)\\b"))return null;
         String type=inferType(s);
-        if(has(s,"\\b(transfer|top[ -]?up|isi saldo|tarik tunai)\\b")&&!has(s,"pembayaran|bayar|qris|purchase|transfer masuk|uang masuk|menerima transfer"))type="transfer";
+        boolean topUp=has(s,"\\b(top[ -]?up|isi saldo)\\b");
+        if(topUp||has(s,"\\b(tarik tunai|pindah saldo|transfer antar rekening)\\b"))type="transfer";
+        else if((incoming||credited)&&debited)type="review";
+        else if(incoming||credited)type="income";
+        // A merchant may be acknowledging the user's purchase. Direction needs a human.
+        else if(has(s,"\\bpembayaran (?:qris )?(?:telah |sudah )?diterima\\b"))type="review";
+        else if(has(s,"\\btransfer\\b")&&!has(s,"pembayaran|bayar|qris|purchase"))type="transfer";
+        else if(debited||has(s,"\\b(dibayar|payment successful|payment completed|debet)\\b"))type="expense";
         String inferred=defaultAccount;
         if(UNKNOWN.equals(defaultAccount)&&has(s,"shopee\\s*pay"))inferred="ShopeePay";
+        if("Gojek".equals(provider)&&UNKNOWN.equals(defaultAccount)&&has(s,"\\bgo\\s*pay\\b"))inferred="GoPay";
         if(!validAccount(inferred))inferred=UNKNOWN;
-        String note=has(s,"\\bqris\\b")?"Pembayaran QRIS":type.equals("transfer")?"Transfer / top up":type.equals("income")?"Pemasukan terdeteksi":"Transaksi terdeteksi";
+        String note=type.equals("review")?"Periksa jenis transaksi":has(s,"\\bqris\\b")?"Pembayaran QRIS":type.equals("transfer")?"Transfer / top up":type.equals("income")?"Pemasukan terdeteksi":"Transaksi terdeteksi";
         if(provider.equals("Shopee")&&!has(s,"shopee\\s*pay"))inferred=UNKNOWN;
-        long n=singleAmount(currencyAmounts(s));String destination=UNKNOWN;
+        List<Long> amounts=currencyAmounts(s);
+        // A reference without a nominal, or a balance alone, is not a payment amount.
+        if(amounts.isEmpty())return null;
+        long n=singleAmount(amounts);String destination=UNKNOWN;
         // A wallet's own top-up success usually indicates the destination wallet, not the debit account.
         if(type.equals("transfer")&&has(s,"top[ -]?up|isi saldo")&&Arrays.asList("ShopeePay","DANA","GoPay","OVO","LinkAja").contains(defaultAccount)){destination=defaultAccount;inferred=UNKNOWN;}
-        return json("type",type,"amount",n,"account",inferred,"dest",destination,"category",categoryFrom(s),"meal",mealFrom(s),"note",note,"date",day,"source",provider,"channel",has(s,"\\bqris\\b")?"QRIS":"Notifikasi");
+        return json("parser",2,"type",type,"amount",n,"account",inferred,"dest",destination,"category",categoryFrom(s),"meal",mealFrom(s),"note",note,"date",day,"source",provider,"channel",has(s,"\\bqris\\b")?"QRIS":"Notifikasi");
     }
     static JSONObject importLine(String line,LocalDate today){
         if(line==null||line.trim().isEmpty()||secretOrUnsafe(line))return null;
@@ -124,6 +152,7 @@ public final class FinanceLogic {
         String cleaned=TIME.matcher(DMY.matcher(ISO.matcher(s).replaceAll(" ")).replaceAll(" ")).replaceAll(" ");
         List<Long> a=currencyAmounts(cleaned);long n=a.size()==1?a.get(0):0;
         if(a.isEmpty()){
+            if(CURRENCY.matcher(cleaned).find())return null;
             if(has(cleaned,"nomor rekening|no\\.? rekening|nomor kartu|account number|nomor referensi"))return null;
             Matcher bare=Pattern.compile("(?<![\\p{L}\\d/])\\d+(?:[.,]\\d+)*(?![\\p{L}\\d/])").matcher(cleaned);
             List<Long> candidates=new ArrayList<>();
@@ -137,7 +166,7 @@ public final class FinanceLogic {
             if(t.find()){acct=inferAccount(t.group(1));dest=inferAccount(t.group(2));}
         }
         String note=cleaned.replaceAll("\\s+"," ").trim();if(note.length()>180)note=note.substring(0,180);
-        return json("type",type,"amount",n,"account",acct,"dest",dest,"category",categoryFrom(cleaned),"meal",mealFrom(cleaned),"date",day,"note",note,"source","Impor teks","channel",has(cleaned,"\\bqris\\b")?"QRIS":"Manual");
+        return json("parser",2,"type",type,"amount",n,"account",acct,"dest",dest,"category",categoryFrom(cleaned),"meal",mealFrom(cleaned),"date",day,"note",note,"source","Impor teks","channel",has(cleaned,"\\bqris\\b")?"QRIS":"Manual");
     }
     static boolean hasMeal(JSONArray tx,String day,String meal){
         for(int i=0;i<tx.length();i++){JSONObject t=tx.optJSONObject(i);if(t==null||!"expense".equals(t.optString("type"))||!day.equals(t.optString("date")))continue;

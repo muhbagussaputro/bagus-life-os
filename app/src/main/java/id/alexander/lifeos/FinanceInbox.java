@@ -23,6 +23,11 @@ final class FinanceInbox {
         for(int i=0;i<FinanceLogic.PKGS.length;i++)a.put(Store.obj("package",FinanceLogic.PKGS[i],"label",FinanceLogic.APP_LABELS[i],"account",FinanceLogic.APP_ACCOUNTS[i],"enabled",true));
         return a;
     }
+    static int enabledCount(Context c){
+        int count=0;JSONArray sources=sources(c);
+        for(int i=0;i<sources.length();i++)if(sources.optJSONObject(i).optBoolean("enabled"))count++;
+        return count;
+    }
     static JSONObject source(Context c,String packageName){JSONArray s=sources(c);for(int i=0;i<s.length();i++){JSONObject o=s.optJSONObject(i);if(o!=null&&packageName.equals(o.optString("package"))&&o.optBoolean("enabled"))return o;}return null;}
     static void saveSources(Context c,JSONArray a){prefs(c).edit().putString("sources",a.toString()).commit();}
     static JSONArray drafts(Context c){return array(c,"drafts");}
@@ -31,7 +36,7 @@ final class FinanceInbox {
     static synchronized String add(Context c,JSONObject d,String fingerprint,boolean notify){
         JSONObject seen=object(c,"seen");long now=System.currentTimeMillis();Iterator<String> it=seen.keys();ArrayList<String> old=new ArrayList<>();
         while(it.hasNext()){String k=it.next();if(now-seen.optLong(k)>86400000L)old.add(k);}for(String k:old)seen.remove(k);
-        if(fingerprint!=null&&seen.has(fingerprint)&&now-seen.optLong(fingerprint)<600000L)return null;
+        if(FinanceLogic.repeat(seen,fingerprint,now))return null;
         JSONArray a=drafts(c);
         if(a.length()>=200)return null;
         String id=Store.id();Store.put(d,"id",id);Store.put(d,"received",now);a.put(d);
@@ -58,7 +63,7 @@ final class FinanceInbox {
     }
     static boolean canNotify(Context c){return Build.VERSION.SDK_INT<33||c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
     static void announce(Context c,JSONObject d){
-        if(!canNotify(c))return;channel(c);
+        channel(c);if(!Reminders.canPost(c,CHANNEL))return;
         String id=d.optString("id");Intent i=new Intent(c,MainActivity.class).setData(Uri.parse("lifeos://finance/"+id)).putExtra("tab",2).putExtra("draftId",id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi=PendingIntent.getActivity(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         long a=d.optLong("amount");String text=(a>0?Logic.money(a)+" • ":"")+"Buka untuk cek dan catat";

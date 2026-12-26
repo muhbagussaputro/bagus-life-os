@@ -67,7 +67,9 @@ final class LifeVisuals {
         };
     }
     static RippleDrawable touch(GradientDrawable shape,boolean light){
-        return new RippleDrawable(ColorStateList.valueOf(light?0x30123543:0x37c8fff6),shape,null);
+        GradientDrawable mask=(GradientDrawable)shape.getConstantState().newDrawable().mutate();
+        mask.setColor(Color.WHITE);
+        return new RippleDrawable(ColorStateList.valueOf(light?0x30123543:0x37c8fff6),shape,mask);
     }
     static final class Ring extends FrameLayout {
         final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);

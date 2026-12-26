@@ -1,10 +1,25 @@
-# Bagus Life OS — v1.5.0
+# Bagus Life OS — v1.5.1
 
 Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet untuk pembaruan GitHub dan katalog inspirasi.
 
-## Tampilan dan pengingat di versi 1.5.0
+## Tombol ringkas dan deteksi pembayaran di versi 1.5.1
 
-Pasang Bagus-Life-OS-v1.5.0.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 7, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
+Aksi utama berbentuk pil dengan tinggi visual sekitar 36 dp pada satu baris dan area sentuh minimal 48 dp. Aksi pendamping berupa teks. Kelompok tombol dapat berpindah baris mengikuti lebar layar dan ukuran tulisan. Rujukan desain dapat dilihat di [Android Developers tentang tombol](https://developer.android.com/develop/ui/compose/components/button) dan [aksesibilitas](https://developer.android.com/guide/topics/ui/accessibility/apps).
+
+**Periksa catatan versi lama.** Kata sesudah nominal seperti “ke” atau “kopi” bisa membuat Rp15.000 terbaca Rp15.000.000. Periksa catatan dari notifikasi dan impor di Uang → Riwayat transaksi. Ketuk transaksi untuk mengeditnya. Usulan lama yang belum disimpan meminta pengisian ulang nominal dan jenis. Aplikasi tidak mengoreksi otomatis transaksi tersimpan karena tidak memegang bukti asli.
+
+### Menguji deteksi tanpa membayar
+
+1. Buka Atur → Deteksi notifikasi transaksi. Pilih aplikasi sumber yang dipakai, aktifkan deteksi dan berikan izin akses notifikasi Android hanya bila setuju. Izin untuk membaca notifikasi dan izin untuk mengirim pemberitahuan adalah dua pengaturan berbeda.
+2. Tekan Uji deteksi. Aplikasi mengirim notifikasi contoh QRIS Rp12.500 ke layanan Android. Jika diterima dan terbaca, hasil tampil di panel tanpa menambah usulan atau mengubah saldo. Uji ini tidak memeriksa notifikasi bank tertentu.
+3. Periksa Uang → Usulan transaksi saat ada pembayaran sungguhan. Pilih Tinjau, cocokkan nominal, jenis dan sumber dengan bukti pembayaran sebelum menyimpan. Jika dua aplikasi melaporkan pembayaran yang sama, simpan satu usulan saja. Usulan lain bisa dihapus.
+4. Status memperhitungkan izin, sambungan layanan, sumber aktif dan batas 200 usulan. Notifikasi berkunci sama dengan isi identik setelah normalisasi disaring selama 10 menit. Notifikasi berbeda tetap dapat menghasilkan usulan terpisah. Riwayat dengan nominal, jenis dan tanggal sama memerlukan konfirmasi tambahan.
+
+Deteksi mengandalkan teks notifikasi yang diterima di HP. Format tak dikenal, notifikasi yang disembunyikan, transaksi tanpa nominal dan ringkasan berisi banyak transaksi dapat dilewatkan. Pemindaian QR saja tidak membuktikan pembayaran. Fitur ini tidak mengakses API bank. Penerimaan dari aplikasi bank atau dompet digital dan tata letak perlu diuji di perangkat.
+
+## Tampilan dan pengingat
+
+Pasang Bagus-Life-OS-v1.5.1.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 8, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
 
 - Beranda menampilkan inspirasi, progres hari ini dan rutinitas paling awal yang belum selesai. Ketuk tanda centang untuk menyelesaikannya. Buka Rutin untuk membatalkan centang atau menyaring tugas yang tersisa.
 - Ketuk Belanja, Jurnal, Tidur atau Tren untuk mencatat dan mengevaluasi hari. Ketuk batang grafik mingguan untuk membuka daftar pada tanggal itu.
