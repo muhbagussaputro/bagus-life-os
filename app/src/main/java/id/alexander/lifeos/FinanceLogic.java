@@ -22,7 +22,125 @@ public final class FinanceLogic {
     static void put(JSONObject o,String k,Object v){try{o.put(k,v);}catch(JSONException e){throw new IllegalArgumentException(e);}}
     static boolean has(String s,String regex){return Pattern.compile(regex,Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE).matcher(s).find();}
     static String lower(String s){return s==null?"":s.toLowerCase(Locale.ROOT).trim();}
-    static boolean validAccount(String a){return Arrays.asList(ACCOUNTS).contains(a);}
+    // Stored keys never change when the user edits a label. Existing built-in keys
+    // remain readable by import rules and by records from versions before 1.6.
+    static final class Catalog {
+        static final String WALLET="account", CATEGORY="category", METHOD="channel";
+        static final String[] GROUPS={WALLET,CATEGORY,METHOD};
+        static final String[] CATS={"Umum","Gaji / Upah","Bisnis / Jasa","Makanan","Transportasi","Tempat tinggal","Tagihan","Keluarga","Ibadah / Sedekah","Kesehatan","Hiburan","Tabungan","Lainnya"};
+        static final String[] METHODS={"Manual","QRIS","Notifikasi","Transfer bank","Kartu"};
+        static String[] defaults(String kind){
+            if(WALLET.equals(kind))return ACCOUNTS;
+            if(CATEGORY.equals(kind))return CATS;
+            if(METHOD.equals(kind))return METHODS;
+            throw new IllegalArgumentException("Daftar tidak dikenal.");
+        }
+        static boolean custom(String kind,String id){
+            return id!=null&&id.startsWith("@"+kind+"-")&&id.substring(kind.length()+2).matches("[a-f0-9]{32}");
+        }
+        static JSONObject group(JSONObject data,String kind){
+            JSONObject c=data.optJSONObject("catalog");
+            return c==null?null:c.optJSONObject(kind);
+        }
+        static String label(JSONObject data,String kind,String id){
+            JSONObject g=group(data,kind),row=g==null?null:g.optJSONObject(id);
+            return row==null?id:row.optString("name",id);
+        }
+        static boolean hidden(JSONObject data,String kind,String id){
+            JSONObject g=group(data,kind),row=g==null?null:g.optJSONObject(id);
+            return row!=null&&row.optBoolean("hidden");
+        }
+        static boolean known(JSONObject data,String kind,String id){
+            if(Arrays.asList(defaults(kind)).contains(id))return true;
+            JSONObject g=group(data,kind);
+            return custom(kind,id)&&g!=null&&g.optJSONObject(id)!=null;
+        }
+        static List<String> ids(JSONObject data,String kind,boolean all){
+            List<String> out=new ArrayList<>();
+            JSONObject g=group(data,kind);
+            if(g!=null){
+                Iterator<String> it=g.keys();
+                while(it.hasNext()){
+                    String key=it.next();
+                    if(key.startsWith("@")&&(all||!hidden(data,kind,key)))out.add(key);
+                }
+                out.sort((a,b)->label(data,kind,a).compareToIgnoreCase(label(data,kind,b)));
+            }
+            for(String key:defaults(kind))if(all||!hidden(data,kind,key))out.add(key);
+            return out;
+        }
+        static String normalized(String value){
+            String s=value.trim().replaceAll("\\s+"," ");
+            if(s.isEmpty()||s.length()>40||has(s,"[\\p{Cc}\\p{Cf}]")||s.startsWith("@"))
+                throw new IllegalArgumentException("Gunakan nama 1–40 karakter tanpa simbol @ di awal.");
+            return s;
+        }
+        static String save(JSONObject data,String kind,String id,String raw,boolean archive){
+            String name=normalized(raw);
+            boolean create=id==null;
+            if(!create&&(!known(data,kind,id)||UNKNOWN.equals(id)))throw new IllegalArgumentException("Pilihan tidak valid.");
+            List<String> keys=ids(data,kind,true);
+            if(create&&keys.size()>=defaults(kind).length+75)throw new IllegalArgumentException("Maksimal 75 pilihan tambahan.");
+            for(String key:keys)if(!key.equals(id)&&name.equalsIgnoreCase(label(data,kind,key)))
+                throw new IllegalArgumentException("Nama sudah dipakai. Periksa juga arsip.");
+            if(create)id="@"+kind+"-"+UUID.randomUUID().toString().replace("-","");
+            if(archive&&WALLET.equals(kind)&&wallets(data).getOrDefault(id,0L)!=0)
+                throw new IllegalArgumentException("Pindahkan sisa saldo atau koreksi saldo awal sebelum mengarsipkan.");
+            if(archive&&!hidden(data,kind,id)&&ids(data,kind,false).size()<=(WALLET.equals(kind)?2:1))
+                throw new IllegalArgumentException("Sisakan minimal satu pilihan aktif.");
+            JSONObject c=data.optJSONObject("catalog");
+            if(c==null){c=new JSONObject();put(data,"catalog",c);}
+            JSONObject g=c.optJSONObject(kind);
+            if(g==null){g=new JSONObject();put(c,kind,g);}
+            put(g,id,json("name",name,"hidden",archive));
+            return id;
+        }
+        static boolean used(JSONObject data,String kind,String id){
+            if(WALLET.equals(kind)&&openings(data).optLong(id)!=0)return true;
+            JSONArray rows=data.optJSONArray("transactions");
+            for(int i=0;rows!=null&&i<rows.length();i++){
+                JSONObject tx=rows.optJSONObject(i);
+                if(id.equals(tx.optString(kind))||(WALLET.equals(kind)&&id.equals(tx.optString("dest"))))return true;
+            }
+            return false;
+        }
+        static void delete(JSONObject data,String kind,String id){
+            if(!custom(kind,id)||!known(data,kind,id)||used(data,kind,id))
+                throw new IllegalArgumentException("Pilihan yang sudah digunakan bisa diarsipkan.");
+            if(!hidden(data,kind,id)&&ids(data,kind,false).size()<=(WALLET.equals(kind)?2:1))
+                throw new IllegalArgumentException("Sisakan minimal satu pilihan aktif.");
+            group(data,kind).remove(id);
+            if(WALLET.equals(kind))openings(data).remove(id);
+        }
+        static void setOpening(JSONObject data,String id,long amount){
+            if(!known(data,WALLET,id)||amount<0||amount>MAX)throw new IllegalArgumentException("Saldo awal tidak valid.");
+            JSONObject w=openings(data);
+            long total=openingTotal(w)-w.optLong(id)+amount;
+            if(total>100000000000000L)throw new IllegalArgumentException("Total saldo awal terlalu besar.");
+            put(w,id,amount);put(data,"opening",total);put(data,"walletOpening",w);
+        }
+        static void validate(JSONObject data)throws Exception{
+            if(!data.has("catalog"))return;
+            JSONObject c=data.getJSONObject("catalog");
+            Iterator<String> groups=c.keys();
+            while(groups.hasNext()){
+                String kind=groups.next();JSONObject g=c.getJSONObject(kind);
+                if(g.length()>defaults(kind).length+75)throw new Exception("Daftar terlalu panjang.");
+                Iterator<String> it=g.keys();int count=0;
+                while(it.hasNext()){
+                    String id=it.next();
+                    if(custom(kind,id))count++;
+                    JSONObject o=g.getJSONObject(id);String name=o.getString("name");
+                    if(UNKNOWN.equals(id)||!known(data,kind,id)||!normalized(name).equals(name)||count>75||
+                       o.length()!=2||!(o.get("hidden") instanceof Boolean))throw new Exception("Pilihan tidak valid.");
+                }
+                Set<String> names=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+                for(String id:ids(data,kind,true))if(!names.add(label(data,kind,id)))throw new Exception("Nama ganda.");
+                if(ids(data,kind,false).size()<(WALLET.equals(kind)?2:1))throw new Exception("Pilihan kosong.");
+            }
+        }
+    }
+    static boolean validAccount(String a){return Arrays.asList(ACCOUNTS).contains(a)||Catalog.custom("account",a);}
     static boolean validMeal(String a){return Arrays.asList(MEALS).contains(a);}
     static String account(JSONObject tx){String a=tx.optString("account",UNKNOWN);return validAccount(a)?a:UNKNOWN;}
     public static long parseNominal(String raw){
@@ -160,13 +278,14 @@ public final class FinanceLogic {
         if("Gojek".equals(provider)&&UNKNOWN.equals(defaultAccount)&&has(s,"\\bgo\\s*pay\\b"))inferred="GoPay";
         if(!validAccount(inferred))inferred=UNKNOWN;
         String note=wallet&&type.equals("review")?"Transfer ShopeePay":type.equals("review")?"Periksa jenis transaksi":has(s,"\\bqris\\b")?"Pembayaran QRIS":type.equals("transfer")?"Transfer / top up":type.equals("income")?"Pemasukan terdeteksi":"Transaksi terdeteksi";
-        if(provider.equals("Shopee")&&!has(s,"shopee\\s*pay"))inferred=UNKNOWN;
+        if(provider.equals("Shopee")&&UNKNOWN.equals(defaultAccount)&&!has(s,"shopee\\s*pay"))inferred=UNKNOWN;
         List<Long> amounts=currencyAmounts(s);
         // A reference without a nominal, or a balance alone, is not a payment amount.
         if(amounts.isEmpty())return null;
         long n=singleAmount(amounts);String destination=UNKNOWN;
         // A wallet's own top-up success usually indicates the destination wallet, not the debit account.
-        if(type.equals("transfer")&&has(s,"top[ -]?up|isi saldo")&&Arrays.asList("ShopeePay","DANA","GoPay","OVO","LinkAja").contains(defaultAccount)){destination=defaultAccount;inferred=UNKNOWN;}
+        if(type.equals("transfer")&&has(s,"top[ -]?up|isi saldo")&&(Arrays.asList("ShopeePay","DANA","GoPay","OVO","LinkAja").contains(defaultAccount)||
+                (Catalog.custom("account",defaultAccount)&&Arrays.asList("ShopeePay","DANA","GoPay","OVO","LinkAja").contains(provider)))){destination=defaultAccount;inferred=UNKNOWN;}
         return json("parser",2,"type",type,"amount",n,"account",inferred,"dest",destination,"category",categoryFrom(s),"meal",mealFrom(s),"note",note,"date",day,"source",provider,"channel",has(s,"\\bqris\\b")?"QRIS":"Notifikasi");
     }
     static JSONObject importLine(String line,LocalDate today){
@@ -207,10 +326,10 @@ public final class FinanceLogic {
         JSONObject existing=data.optJSONObject("walletOpening");if(existing!=null)return existing;
         JSONObject o=new JSONObject();for(String a:ACCOUNTS)put(o,a,UNKNOWN.equals(a)?data.optLong("opening"):0L);return o;
     }
-    static long openingTotal(JSONObject w){long sum=0;for(String a:ACCOUNTS)sum+=w.optLong(a);return sum;}
+    static long openingTotal(JSONObject w){long sum=0;Iterator<String> it=w.keys();while(it.hasNext()){String k=it.next();if(validAccount(k))sum+=w.optLong(k);}return sum;}
     static Map<String,Long> wallets(JSONObject data){
         Map<String,Long> result=new LinkedHashMap<>();JSONObject w=openings(data);
-        for(String a:ACCOUNTS)result.put(a,w.optLong(a,0));
+        for(String a:Catalog.ids(data,"account",true))result.put(a,w.optLong(a,0));
         JSONArray tx=data.optJSONArray("transactions");if(tx==null)return result;
         for(int i=0;i<tx.length();i++){JSONObject t=tx.optJSONObject(i);if(t==null)continue;String a=account(t);long n=t.optLong("amount");String type=t.optString("type");
             if(type.equals("income")||type.equals("withdraw"))result.put(a,result.get(a)+n);

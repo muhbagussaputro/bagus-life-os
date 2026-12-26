@@ -61,7 +61,7 @@ final class Growth {
                 dates.add(day);
             }
             daysMoney=dates.size();
-            for(Map.Entry<String,Long> e:totals.entrySet())if(e.getValue()>biggest){biggest=e.getValue();category=e.getKey();}
+            for(Map.Entry<String,Long> e:totals.entrySet())if(e.getValue()>biggest){biggest=e.getValue();category=FinanceLogic.Catalog.label(data,"category",e.getKey());}
             JSONArray sleep=data.optJSONArray("sleep");
             for(int i=0;sleep!=null&&i<sleep.length();i++){
                 JSONObject o=sleep.optJSONObject(i);String endTime=o.optString("end");

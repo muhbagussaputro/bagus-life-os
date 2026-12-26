@@ -43,6 +43,13 @@ final class BackupStore {
         JSONArray oldHabits, oldDrafts;
         synchronized(FinanceInbox.class){
             s.reload();JSONObject old=BackupLogic.archive(s.data,finance(c));BackupLogic.Data before=BackupLogic.parse(old);
+            // A legacy import keeps the existing notification sources and inbox.
+            // Keep their custom wallet definitions without carrying over balances.
+            if(incoming.legacy){
+                JSONObject catalog=before.ledger.optJSONObject("catalog");
+                if(catalog!=null&&!incoming.ledger.has("catalog"))incoming.ledger.put("catalog",catalog);
+                BackupLogic.archive(incoming.ledger,before.finance);
+            }
             oldHabits=before.ledger.getJSONArray("habits");oldDrafts=before.finance.getJSONArray("drafts");
             boolean capture=FinanceInbox.capture(c);String seen=FinanceInbox.prefs(c).getString("seen","{}");
             saveCheckpoint(c,old);

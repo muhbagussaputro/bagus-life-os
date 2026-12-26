@@ -1,5 +1,6 @@
 package id.alexander.lifeos;
 import org.json.*;
+import id.alexander.lifeos.FinanceLogic.Catalog;
 public class BackupTest {
     static int count=0;
     static void ok(boolean v,String title){if(!v)throw new AssertionError(title);System.out.println("PASS "+title);count++;}
@@ -42,6 +43,62 @@ public class BackupTest {
         rejects(()->BackupLogic.archive(ledger(),finance().put("sources",new JSONArray().put(new JSONObject().put("package","id.alexander.lifeos").put("label","Self").put("account","Cash").put("enabled",true)))),"reject self-notification source");
         rejects(()->BackupLogic.archive(ledger(),finance().put("mealNoCost",new JSONObject().put("not-date",true))),"invalid marked date rejected");
         rejects(()->BackupLogic.parse(new JSONObject()),"corrupt or incomplete backup rejected");
+        JSONObject book=ledger(),preferences=finance();
+        String bank=Catalog.save(book,"account",null,"  Bank   Baru ",false);
+        String cat=Catalog.save(book,"category",null,"Hobi",false);
+        String method=Catalog.save(book,"channel",null,"Debit NFC",false);
+        ok(Catalog.label(book,"account",bank).equals("Bank Baru"),"tidy wallet names");
+        ok(Catalog.ids(book,"account",false).contains(bank),"new wallet available");
+        rejects(()->Catalog.save(book,"account",null,"bank baru",false),"wallet duplicate");
+        rejects(()->Catalog.save(book,"channel",null,"QRIS",false),"duplicate built-in");
+        rejects(()->Catalog.save(book,"category",null,"  ",false),"no empty category");
+        rejects(()->Catalog.save(book,"account",FinanceLogic.UNKNOWN,"Other",false),"retain unknown bucket");
+        Catalog.setOpening(book,bank,20000);
+        ok(book.getLong("opening")==30000,"custom wallet opening");
+        rejects(()->Catalog.setOpening(book,bank,-50),"no negative opening");
+        rejects(()->Catalog.delete(book,"account",bank),"wallet opening retained");
+        rejects(()->Catalog.save(book,"account",bank,"Bank Baru",true),"archive nonempty wallet denied");
+        JSONArray tx=book.getJSONArray("transactions");
+        tx.put(FinanceLogic.json("id","t2","type","transfer","date","2026-12-26","note","top up","amount",10000,"account",bank,"dest","Cash","category","Umum"));
+        tx.put(FinanceLogic.json("id","t3","type","expense","date","2026-12-26","note","hobi","amount",10000,"account",bank,"category",cat,"channel",method));
+        ok(FinanceLogic.wallets(book).get(bank)==0&&FinanceLogic.wallets(book).get("Cash")==17500,"custom outgoing transfer and expense");
+        Catalog.save(book,"account",bank,"Liburan",false);
+        Catalog.save(book,"category",cat,"Lukisan",false);
+        Catalog.save(book,"channel",method,"NFC",false);
+        ok(FinanceLogic.account(tx.getJSONObject(1)).equals(bank)&&Catalog.label(book,"account",bank).equals("Liburan"),"stable transaction keys");
+        ok(new Growth.Stats(book,java.time.LocalDate.parse("2026-12-26"),7).category.equals("Lukisan"),"report uses renamed category");
+        rejects(()->Catalog.delete(book,"category",cat),"retain historical category");
+        rejects(()->Catalog.delete(book,"channel",method),"retain historical method");
+        Catalog.save(book,"account",bank,"Liburan",true);
+        Catalog.save(book,"category",cat,"Lukisan",true);
+        Catalog.save(book,"channel",method,"NFC",true);
+        ok(!Catalog.ids(book,"account",false).contains(bank)&&Catalog.ids(book,"account",true).contains(bank),"hide and retain archived wallet");
+        JSONObject detected=FinanceLogic.notification("ShopeePay",bank,"Pembayaran berhasil","Rp12.500 ke toko","2026-12-26");
+        ok(bank.equals(detected.getString("account")),"notification mapped to custom wallet");
+        JSONObject recharge=FinanceLogic.notification("ShopeePay",bank,"Top up berhasil","Isi saldo Rp10.000","2026-12-26");
+        ok(bank.equals(recharge.getString("dest"))&&FinanceLogic.UNKNOWN.equals(recharge.getString("account")),"custom wallet top up destination");
+        preferences.getJSONArray("sources").getJSONObject(0).put("account",bank);
+        JSONObject restored=BackupLogic.parse(new JSONObject(BackupLogic.archive(book,preferences).toString())).ledger;
+        ok(Catalog.hidden(restored,"category",cat)&&Catalog.hidden(restored,"channel",method),"archive flags preserved");
+        ok(Catalog.label(restored,"channel",method).equals("NFC"),"method preserved");
+        ok(FinanceLogic.wallets(restored).get(bank)==0&&FinanceLogic.wallets(restored).get("Cash")==17500,"wallet balances preserved");
+        Catalog.save(restored,"account",bank,"Liburan",false);
+        ok(Catalog.ids(restored,"account",false).contains(bank),"restore archived wallet");
+        restored.getJSONArray("transactions").put(FinanceLogic.json("id","t4","type","transfer","amount",400,"date","2026-12-26","category","Umum","note","","account","Cash","dest",bank));
+        ok(FinanceLogic.wallets(restored).get(bank)==400,"custom destination balance");
+        ok(Logic.totals(restored.getLong("opening"),restored.getJSONArray("transactions"),"2026-12-26")[0]==17500,"total preserved on transfer");
+        for(String group:Catalog.GROUPS){
+            String key=Catalog.save(book,group,null,"Tes",false);
+            Catalog.delete(book,group,key);
+            ok(!Catalog.known(book,group,key),"remove unused "+group);
+        }
+        rejects(()->BackupLogic.archive(ledger(),preferences),"source references missing wallet");
+        restored.getJSONObject("catalog").getJSONObject("category").remove(cat);
+        rejects(()->BackupLogic.archive(restored,preferences),"missing category reference");
+        Catalog.save(book,"account","Cash","Tunai",false);
+        ok(FinanceLogic.wallets(book).get("Cash")==17500&&Catalog.label(book,"account","Cash").equals("Tunai"),"built-in rename preserves balance");
+        book.getJSONObject("catalog").getJSONObject("account").remove(bank);
+        rejects(()->BackupLogic.archive(book,preferences),"missing custom wallet");
         System.out.println("TOTAL "+count+" passed");
     }
 }

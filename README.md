@@ -1,6 +1,18 @@
-# Bagus Life OS — v1.5.2
+# Bagus Life OS — v1.6.0
 
 Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet untuk pembaruan GitHub dan katalog inspirasi.
+
+## Catat uang dan daftar pribadi di versi 1.6.0
+
+- Pilih Masuk, Keluar, atau Lainnya untuk transfer dan tabungan. Ketuk baris Dompet, Kategori atau Cara bayar untuk memilih, menambah, dan mengedit pilihan. Nominal memakai pemisah ribuan. Baris makan muncul untuk pengeluaran dan dompet tujuan muncul untuk pindah saldo.
+- Di Uang → Kelola pilihan, pilih daftar lalu ketuk ikon pensil. Nama baru berlaku untuk riwayat dan laporan. Identitas pilihan tetap sama. Untuk menambah dompet, isi saldo awal sebelum transaksi yang akan dicatat agar saldo tidak terhitung dua kali.
+- Hapus tersedia untuk pilihan tambahan yang belum digunakan. Pilihan bawaan dan yang terhubung ke data bisa diarsipkan lalu dipulihkan. Dompet perlu bersaldo nol untuk diarsipkan. Penanda Belum ditentukan disediakan untuk data lama.
+- Cadangan JSON menyertakan daftar, saldo, status arsip dan pemetaan aplikasi. Gunakan versi 1.6.0 atau lebih baru saat memulihkan cadangan ini. Simpan berkas cadangan secara pribadi.
+- Di Atur → Deteksi notifikasi transaksi → Pilih aplikasi, ketuk nama dompet di sebelah aplikasi untuk memilih dompet awal usulan berikutnya.
+
+### Jika Android menolak akses notifikasi
+
+Jika muncul “App was denied access”, Android belum memberi akses membaca notifikasi. Izin ini sensitif dan bersifat opsional. Jika memercayai aplikasi, buka Info aplikasi → ⋮ → Izinkan setelan terbatas bila tersedia. Kembali ke akses notifikasi dan aktifkan Bagus Life OS. Lihat [panduan resmi Android](https://support.google.com/android/answer/12623953?hl=id). Jika perangkat tetap membatasi akses, gunakan Catat uang atau Tempel catatan.
 
 ## Transfer ShopeePay dan pemeriksaan ulang di versi 1.5.2
 
@@ -27,7 +39,7 @@ Deteksi mengandalkan teks notifikasi yang diterima di HP. Format tak dikenal, no
 
 ## Tampilan dan pengingat
 
-Pasang Bagus-Life-OS-v1.5.2.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 9, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
+Pasang Bagus-Life-OS-v1.6.0.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 10, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
 
 - Beranda menampilkan inspirasi, progres hari ini dan rutinitas paling awal yang belum selesai. Ketuk tanda centang untuk menyelesaikannya. Buka Rutin untuk membatalkan centang atau menyaring tugas yang tersisa.
 - Ketuk Belanja, Jurnal, Tidur atau Tren untuk mencatat dan mengevaluasi hari. Ketuk batang grafik mingguan untuk membuka daftar pada tanggal itu.

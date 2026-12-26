@@ -1,6 +1,7 @@
 package id.alexander.lifeos;
 
 import android.Manifest;
+import id.alexander.lifeos.FinanceLogic.Catalog;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
@@ -48,7 +49,7 @@ public class MainActivity extends Activity {
     static final String[] CATEGORIES={"Pagi","Kebersihan","Ibadah","Produktif","Kesehatan","Keuangan","Refleksi","Tidur","Lainnya"};
     static final String[] TYPES={"Pemasukan","Pengeluaran","Tabung nikah","Tarik dana nikah","Pindah saldo / top up"};
     static final String[] TYPE_KEYS={"income","expense","save","withdraw","transfer"};
-    static final String[] CHANNELS={"Manual","QRIS","Notifikasi","Transfer bank","Kartu"};
+
     static final String[] READINESS={"Rutinitas tidur dan kebersihan stabil","Ibadah dan disiplin harian terjaga","Penghasilan mencukupi kebutuhan pokok","Rencana anggaran rumah tangga","Dana darurat sesuai kebutuhan","Rencana tempat tinggal","Komunikasi & kesiapan emosional","Visi bersama calon pasangan","Rencana pernikahan sesuai kemampuan"};
     Store store; LinearLayout root, content; int tab=0; LocalDate habitDay=LocalDate.now(),journalDay=LocalDate.now();
     boolean ready=false, updateBusy=false; TextView heading; static final DateTimeFormatter HUMAN=DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", new Locale("id","ID"));
@@ -353,9 +354,26 @@ public class MainActivity extends Activity {
         if(count>0)button(c,"Tinjau ("+count+")",true,this::inboxDialog);
         else button(c,"Atur deteksi",false,()->openSettings("Deteksi notifikasi transaksi"));
         button(c,"Tempel catatan",false,this::importDialog);
+        LinearLayout manage=card(content);
+        add(manage,txt("Kelola pilihan",16,WHITE,true));
+        for(String kind:Catalog.GROUPS)button(manage,groupTitle(kind),false,()->catalogPicker(kind,null));
         mealCard(content);
-        section("Saldo per sumber",()->openingDialog(),"Atur saldo awal");c=card(content);Map<String,Long> wallet=FinanceLogic.wallets(store.data);
-        for(String account:FinanceLogic.ACCOUNTS){LinearLayout line=row();weight(line,txt(account,13,MUTED,true));long value=wallet.get(account);weight(line,txt(Logic.money(value),14,value>=0?WHITE:RED,true));add(c,line);gap(c,4);}
+        section("Saldo dompet",()->openingDialog(),"Atur saldo awal");c=card(content);Map<String,Long> wallet=FinanceLogic.wallets(store.data);
+        Set<String> usedWallets=new HashSet<>();
+        JSONArray history=store.arr("transactions");
+        for(int wi=0;wi<history.length();wi++){
+            JSONObject entry=history.optJSONObject(wi);
+            usedWallets.add(FinanceLogic.account(entry));usedWallets.add(entry.optString("dest"));
+        }
+        for(String account:Catalog.ids(store.data,"account",true)){
+            long value=wallet.get(account);
+            if(value==0&&(FinanceLogic.UNKNOWN.equals(account)||Catalog.hidden(store.data,"account",account)||
+                (!Catalog.custom("account",account)&&!usedWallets.contains(account))))continue;
+            LinearLayout line=row();weight(line,txt(labelOf("account",account),14,WHITE,true));
+            TextView number=txt(Logic.money(value),14,value>=0?MINT:RED,true);number.setGravity(Gravity.END);weight(line,number);
+            add(c,line);gap(c,8);
+        }
+        button(c,"Kelola dompet",false,()->catalogPicker("account",null));
         notice(c,"Saldo berdasarkan catatan, bukan saldo bank langsung. Pindah saldo antar akun tidak menambah pemasukan atau pengeluaran.");button(c,"+ Pindah saldo / top up",false,()->txDialog(null,4));
         c=card(content);add(c,txt("Dana pernikahan",15,MUTED,true));add(c,txt(Logic.money(t[1]),25,MINT,true));long target=store.data.optLong("weddingTarget",0);if(target>0){notice(c,"Target "+Logic.money(target)+" · "+store.data.optString("weddingDate"));progress(c,(int)Math.min(100,Math.max(0,100.0*t[1]/target)));notice(c,"Kurang "+Logic.money(Math.max(0,target-t[1])));}else notice(c,"Belum ada target nominal.");
         a=row();weight(a,action("+ Tabung",true,()->txDialog(null,2)));hgap(a,8);weight(a,action("Tarik",false,()->txDialog(null,3)));add(c,a);
@@ -372,7 +390,7 @@ public class MainActivity extends Activity {
         if(list.isEmpty())notice(content,"Belum ada transaksi. Tambahkan saldo awal di Pengaturan jika diperlukan.");
         c=card(content);
         if(list.isEmpty())add(c,txt("Mulai dengan mencatat uang hari ini.",14,MUTED,false));
-        for(int i=0;i<list.size();i++){JSONObject o=list.get(i);int type=find(TYPE_KEYS,o.optString("type"));LinearLayout line=row();line.setPadding(0,dp(9),0,dp(9));LinearLayout desc=vertical();String note=o.optString("note");add(desc,txt(note.isEmpty()?o.optString("category"):note,15,WHITE,true));add(desc,txt(o.optString("date")+" · "+TYPES[type]+" · "+o.optString("category")+" · "+FinanceLogic.account(o)+(type==4?" → "+o.optString("dest",FinanceLogic.UNKNOWN):""),11,MUTED,false));weight(line,desc);boolean plus=type==0||type==3;weight(line,txt((type==4?"↔ ":plus?"+":"−")+Logic.money(o.optLong("amount")),14,type==4?MUTED:plus?MINT:RED,true));line.setOnClickListener(v->txDialog(o,type));add(c,line);if(i<list.size()-1)divider(c);}
+        for(int i=0;i<list.size();i++){JSONObject o=list.get(i);int type=find(TYPE_KEYS,o.optString("type"));LinearLayout line=row();line.setPadding(0,dp(9),0,dp(9));LinearLayout desc=vertical();String note=o.optString("note");add(desc,txt(note.isEmpty()?labelOf("category",o.optString("category")):note,15,WHITE,true));add(desc,txt(o.optString("date")+" · "+TYPES[type]+" · "+labelOf("category",o.optString("category"))+" · "+labelOf("account",FinanceLogic.account(o))+(type==4?" → "+labelOf("account",o.optString("dest",FinanceLogic.UNKNOWN)):"")+" · "+labelOf("channel",o.optString("channel","Manual")),11,MUTED,false));weight(line,desc);boolean plus=type==0||type==3;weight(line,txt((type==4?"↔ ":plus?"+":"−")+Logic.money(o.optLong("amount")),14,type==4?MUTED:plus?MINT:RED,true));line.setOnClickListener(v->txDialog(o,type));add(c,line);if(i<list.size()-1)divider(c);}
         gap(content,8);notice(content,"Transfer dana nikah hanya memindahkan uang dari saldo tersedia, bukan pengeluaran bulanan. Ini pencatatan manual, bukan rekening bank.");
     }
     long amount(EditText e,boolean allowZero)throws Exception{
@@ -381,49 +399,305 @@ public class MainActivity extends Activity {
         if(!s.matches("[0-9]+"))throw new Exception("Masukkan nominal rupiah tanpa tanda negatif.");
         long n=Long.parseLong(s);if(n>1000000000000L||(!allowZero&&n==0))throw new Exception("Nominal harus valid (maksimum Rp1 triliun).");return n;
     }
+    // A scrolling body keeps the confirmation controls visible above the keyboard.
+    final class Sheet {
+        final Dialog dialog=new Dialog(MainActivity.this);
+        final LinearLayout body=vertical(),footer=row();
+        final ScrollView scroll=new ScrollView(MainActivity.this);
+        final TextView error=txt("",13,RED,false);
+        Sheet(String heading){
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            LinearLayout surface=vertical();surface.setBackground(bg(BG,26));
+            int side=dp(compact()?12:18);surface.setPadding(side,dp(8),side,dp(9));
+            LinearLayout title=row();weight(title,txt(heading,20,WHITE,true));
+            title.addView(action("Tutup",false,dialog::dismiss));add(surface,title);
+            scroll.setVerticalScrollBarEnabled(false);scroll.addView(body);
+            surface.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+            error.setVisibility(View.GONE);error.setPadding(0,dp(5),0,dp(5));add(surface,error);add(surface,footer);
+            dialog.setContentView(surface);
+            Window window=dialog.getWindow();
+            window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            window.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            window.setDimAmount(.56f);
+        }
+        void showSheet(){
+            dialog.show();dialog.getWindow().setLayout(Math.min(dp(560),dp(size()-12)),-2);
+        }
+        void fail(Exception ex){
+            error.setText(ex.getMessage()==null?"Periksa isian.":ex.getMessage());
+            error.setVisibility(View.VISIBLE);
+        }
+        void submit(String label,Submit save,Runnable delete){
+            if(delete!=null){
+                Button remove=action("Hapus",false,()->confirm("Hapus catatan?","Catatan ini akan dihapus dari perangkat.",()->{
+                    delete.run();dialog.dismiss();render();
+                }));remove.setTextColor(RED);footer.addView(remove);hgap(footer,8);
+            }
+            weight(footer,action(label,true,()->{
+                try{if(save.run()){dialog.dismiss();render();}}catch(Exception e){fail(e);}
+            }));
+            showSheet();
+        }
+    }
+    String labelOf(String kind,String key){return Catalog.label(store.data,kind,key);}
+    String groupTitle(String kind){
+        return kind.equals("account")?"Dompet":kind.equals("category")?"Kategori":"Cara bayar";
+    }
+    LinearLayout tile(LinearLayout parent){
+        LinearLayout l=vertical();l.setBackground(bg(CARD,18));
+        l.setPadding(dp(12),dp(3),dp(12),dp(3));add(parent,l);gap(parent,9);return l;
+    }
+    final class MoneyField {
+        final LinearLayout line=row();
+        final TextView selected=txt("",15,WHITE,true);
+        final String title,kind;
+        String key;
+        Runnable onChange=()->{};
+        MoneyField(LinearLayout parent,String title,String kind,String initial){
+            this.title=title;this.kind=kind;key=initial;
+            line.setMinimumHeight(dp(50));line.setPadding(dp(2),dp(5),dp(2),dp(5));
+            TextView label=txt(title,13,MUTED,false);label.setMaxWidth(dp(compact()?94:120));
+            line.addView(label);hgap(line,8);selected.setGravity(Gravity.END);weight(line,selected);
+            hgap(line,6);icon(line,LifeVisuals.DOWN,MUTED,16);add(parent,line);
+            sync();
+        }
+        void sync(){
+            String value;
+            if(kind.equals("date"))value=LocalDate.parse(key).format(DateTimeFormatter.ofPattern("d MMM yyyy",new Locale("id","ID")));
+            else if(kind.equals("meal"))value=key;
+            else {
+                if(key.startsWith("@")&&!Catalog.known(store.data,kind,key))key="";
+                value=labelOf(kind,key);
+                if(Catalog.hidden(store.data,kind,key))value+=" (arsip)";
+                if(FinanceLogic.UNKNOWN.equals(key)||key.isEmpty())value="Pilih";
+            }
+            selected.setText(value);selected.setTextColor(value.equals("Pilih")?MINT:WHITE);
+            tappable(line,CARD,10,title+", "+value,()->{
+                if(kind.equals("date"))chooseDay(LocalDate.parse(key),d->choose(d.toString()));
+                else if(kind.equals("meal"))new AlertDialog.Builder(MainActivity.this).setTitle(title)
+                    .setItems(FinanceLogic.MEALS,(d,i)->choose(FinanceLogic.MEALS[i])).show();
+                else catalogPicker(kind,this);
+            });
+        }
+        void choose(String id){key=id;sync();onChange.run();}
+    }
+    void catalogPicker(String kind,MoneyField target){
+        Sheet sheet=new Sheet((target==null?"Kelola ":"Pilih ")+groupTitle(kind).toLowerCase(new Locale("id","ID")));
+        Runnable draw=()->{
+            LinearLayout body=sheet.body;body.removeAllViews();
+            LinearLayout list=tile(body);
+            boolean archived=false;
+            for(String id:Catalog.ids(store.data,kind,true)){
+                if(FinanceLogic.UNKNOWN.equals(id))continue;
+                boolean hidden=Catalog.hidden(store.data,kind,id);
+                if(hidden){archived=true;continue;}
+                catalogLine(sheet,list,kind,id,target,false);
+            }
+            if(archived){
+                fieldLabel(body,"Diarsipkan");list=tile(body);
+                for(String id:Catalog.ids(store.data,kind,true))if(Catalog.hidden(store.data,kind,id))
+                    catalogLine(sheet,list,kind,id,target,true);
+            }
+        };
+        sheet.body.setTag(draw);
+        weight(sheet.footer,action("+ Tambah "+groupTitle(kind).toLowerCase(new Locale("id","ID")),true,()->editChoice(sheet,kind,null,target)));
+        draw.run();sheet.showSheet();
+    }
+    void catalogLine(Sheet sheet,LinearLayout list,String kind,String id,MoneyField target,boolean hidden){
+        if(list.getChildCount()>0)divider(list);
+        LinearLayout line=row();String name=labelOf(kind,id);
+        boolean picked=target!=null&&target.key.equals(id);
+        TextView label=txt((picked?"✓   ":"")+name,15,picked?MINT:hidden?MUTED:WHITE,true);
+        label.setGravity(Gravity.CENTER_VERTICAL);label.setMinimumHeight(dp(48));
+        Runnable edit=()->editChoice(sheet,kind,id,target);
+        Runnable select=()->{target.choose(id);sheet.dialog.dismiss();};
+        tappable(label,CARD,10,name,target==null||hidden?edit:select);
+        weight(line,label);line.addView(iconButton(LifeVisuals.EDIT,"Edit "+name,edit));add(list,line);
+    }
+    boolean linkedWallet(String key){
+        for(JSONArray list:new JSONArray[]{FinanceInbox.sources(this),FinanceInbox.drafts(this)})
+            for(int i=0;i<list.length();i++){
+                JSONObject item=list.optJSONObject(i);
+                if(key.equals(item.optString("account"))||key.equals(item.optString("dest")))return true;
+            }
+        return false;
+    }
+    void editChoice(Sheet parent,String kind,String id,MoneyField target){
+        boolean create=id==null;
+        String title=groupTitle(kind).toLowerCase(new Locale("id","ID"));
+        Sheet editor=new Sheet((create?"Tambah ":"Edit ")+title);
+        EditText name=input(editor.body,"Nama "+title,create?"":labelOf(kind,id),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS,false);
+        name.setHint(kind.equals("account")?"Contoh: Tabungan liburan":kind.equals("category")?"Contoh: Perawatan motor":"Contoh: Autodebet");
+        name.setSelection(name.length());
+        final EditText opening;
+        if(kind.equals("account")){
+            long before=create?0:FinanceLogic.openings(store.data).optLong(id);
+            fieldLabel(editor.body,"Saldo awal sebelum transaksi");
+            opening=moneyInput(editor.body,before==0?"":Long.toString(before));
+            if(!create&&Catalog.hidden(store.data,kind,id))opening.setEnabled(false);
+            if(!create)notice(editor.body,"Saldo sekarang "+Logic.money(FinanceLogic.wallets(store.data).get(id))+". Mengubah saldo awal juga mengubah saldo sekarang.");
+        }else opening=null;
+        Runnable changed=()->{
+            editor.dialog.dismiss();
+            ((Runnable)parent.body.getTag()).run();
+            if(target!=null){target.sync();target.onChange.run();}
+            render();
+        };
+        boolean archived=!create&&Catalog.hidden(store.data,kind,id);
+        if(!create){
+            boolean canDelete=Catalog.custom(kind,id)&&!Catalog.used(store.data,kind,id)&&(!kind.equals("account")||!linkedWallet(id));
+            notice(editor.body,"Perubahan nama berlaku juga di riwayat. Arsip menyembunyikan pilihan tanpa menghapus catatan.");
+            button(editor.body,archived?"Pulihkan":"Arsipkan",false,()->{
+                try{
+                    store.reload();Catalog.save(store.data,kind,id,labelOf(kind,id),!archived);saveChoices();
+                    if(target!=null&&id.equals(target.key)&&!archived)target.key="";
+                    changed.run();
+                }catch(Exception e){store.reload();editor.fail(e);}
+            });
+            if(canDelete)button(editor.body,"Hapus",false,()->confirm("Hapus "+title+"?","Pilihan ini belum digunakan dalam transaksi.",()->{
+                try{
+                    store.reload();
+                    if(kind.equals("account")&&linkedWallet(id))throw new Exception("Dompet ini terkait dengan notifikasi.");
+                    Catalog.delete(store.data,kind,id);saveChoices();changed.run();
+                }catch(Exception e){store.reload();editor.fail(e);}
+            }));
+        }
+        weight(editor.footer,action(create?"Tambahkan":"Simpan nama",true,()->{
+            try{
+                long value=opening==null?0:amount(opening,true);
+                store.reload();String saved=Catalog.save(store.data,kind,id,text(name),archived);
+                if(opening!=null)Catalog.setOpening(store.data,saved,value);
+                saveChoices();
+                changed.run();
+                if(create&&target!=null){target.choose(saved);parent.dialog.dismiss();}
+            }catch(Exception e){store.reload();editor.fail(e);}
+        }));
+        editor.showSheet();
+    }
+    void saveChoices()throws Exception{
+        if(!store.save()){store.reload();throw new Exception("Gagal menyimpan pilihan.");}
+    }
+    EditText moneyInput(LinearLayout body,String initial){
+        LinearLayout line=row();line.setBackground(bg(CARD,18));line.setPadding(dp(14),dp(7),dp(10),dp(7));
+        line.addView(txt("Rp",20,MINT,true));hgap(line,8);
+        EditText value=new EditText(this);value.setInputType(InputType.TYPE_CLASS_NUMBER);value.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789."));value.setRawInputType(InputType.TYPE_CLASS_NUMBER);
+        value.setHint("0");value.setContentDescription("Nominal rupiah");value.setHintTextColor(MUTED);
+        value.setTextColor(WHITE);value.setTextSize(compact()?23:27);value.setSingleLine(true);
+        value.setBackgroundColor(0);value.setMinHeight(dp(48));
+        value.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        value.addTextChangedListener(new android.text.TextWatcher(){
+            boolean busy;
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(android.text.Editable e){
+                if(busy)return;
+                String raw=e.toString().replace(".","");
+                if(raw.isEmpty()||raw.length()>13||!raw.matches("[0-9]+"))return;
+                String formatted=String.format(Locale.US,"%,d",Long.parseLong(raw)).replace(',','.');
+                if(formatted.contentEquals(e))return;
+                int pos=Math.max(0,value.getSelectionStart());
+                int digits=e.toString().substring(0,Math.min(pos,e.length())).replace(".","").length();
+                int next=0;while(next<formatted.length()&&digits>0)if(formatted.charAt(next++)!='.')digits--;
+                busy=true;e.replace(0,e.length(),formatted);value.setSelection(Math.min(next,value.length()));busy=false;
+            }
+        });
+        value.setFilters(new android.text.InputFilter[]{(src,start,end,dest,dstart,dend)->{
+            if(end-start<2)return null;
+            String pasted=src.subSequence(start,end).toString();
+            if(pasted.matches("[0-9]+|[0-9]{1,3}(?:[.][0-9]{3})+"))return null;
+            long parsed=FinanceLogic.parseNominal(pasted);
+            if(parsed>0)return Long.toString(parsed);
+            show("Format rupiah tidak dikenali.");return dest.subSequence(dstart,dend);
+        }});
+        value.setText(initial);value.setSelection(value.length());weight(line,value);add(body,line);gap(body,10);return value;
+    }
     void txDialog(JSONObject existing,int initType){transactionForm(existing,null,initType,false);}
     void mealEntry(int slot){JSONObject p=Store.obj("type","expense","amount",0,"category","Makanan","meal",MealReminders.NAMES[slot],"note",MealReminders.NAMES[slot],"date",Logic.today(),"account",FinanceLogic.UNKNOWN,"source","Manual");transactionForm(null,p,1,false);}
     void reviewDraft(JSONObject d){int type=find(TYPE_KEYS,d.optString("type"));if(d.optString("type").equals("review")||d.optInt("parser")<2)type=TYPES.length;transactionForm(null,d,type,true);}
     void transactionForm(JSONObject existing,JSONObject proposal,int initType,boolean inbox){
         JSONObject initial=existing!=null?existing:proposal;
-        LinearLayout f=dialogBody();
+        Sheet sheet=new Sheet(existing!=null?"Edit transaksi":inbox?"Tinjau transaksi":"Catat uang");
+        LinearLayout f=sheet.body;
         if(inbox){notice(f,"Usulan dari "+initial.optString("source","Notifikasi")+" · Periksa nominal, jenis, sumber uang dan kategori sebelum menyimpan.");if("review".equals(initial.optString("type")))notice(f,"Jenis transaksi belum bisa dideteksi. Pilih sendiri.");if(initial.optLong("amount")==0)notice(f,"Nominal belum pasti. Masukkan jumlah yang sesuai.");}
         if(inbox&&"Transfer ShopeePay".equals(initial.optString("note")))
             notice(f,"Dari orang lain? Pilih Pemasukan. Untuk belanja atau kirim ke orang lain, pilih Pengeluaran. Antar akun milikmu sendiri, pilih Pindah saldo dan periksa sumber serta tujuan.");
-        boolean uncertain=inbox&&initType==TYPES.length;
-        String[] choices=uncertain?Arrays.copyOf(TYPES,TYPES.length+1):TYPES;
-        if(uncertain)choices[TYPES.length]="Pilih jenis transaksi";
         if(inbox&&initial.optInt("parser")<2){
             add(f,txt("Usulan lama berisiko salah nominal. Isi ulang jumlah dan jenis dari bukti asli.",14,RED,true));
         }
-        Spinner sp=spinner(f,"Jenis transaksi",choices,initType);
-        EditText a=input(f,"Nominal rupiah",initial==null||(inbox&&initial.optInt("parser")<2)||initial.optLong("amount")==0?"":""+initial.optLong("amount"),InputType.TYPE_CLASS_NUMBER,false);
-        Spinner account=spinner(f,"Sumber uang / metode pembayaran",FinanceLogic.ACCOUNTS,initial==null?0:find(FinanceLogic.ACCOUNTS,FinanceLogic.account(initial)));
-        LinearLayout transferFields=vertical();Spinner dest=spinner(transferFields,"Tujuan saldo (khusus pindah saldo)",FinanceLogic.ACCOUNTS,initial==null?0:find(FinanceLogic.ACCOUNTS,initial.optString("dest",FinanceLogic.UNKNOWN)));add(f,transferFields);
-        transferFields.setVisibility(initType==4?View.VISIBLE:View.GONE);
-        String[] cats={"Umum","Gaji / Upah","Bisnis / Jasa","Makanan","Transportasi","Tempat tinggal","Tagihan","Keluarga","Ibadah / Sedekah","Kesehatan","Hiburan","Tabungan","Lainnya"};
-        Spinner category=spinner(f,"Kategori",cats,initial==null?0:find(cats,initial.optString("category")));
-        Spinner meal=spinner(f,"Khusus makanan / jajan",FinanceLogic.MEALS,initial==null?0:find(FinanceLogic.MEALS,initial.optString("meal",FinanceLogic.mealFrom(initial.optString("note")))));
-        Spinner channel=spinner(f,"Cara bayar",CHANNELS,initial==null?0:find(CHANNELS,initial.optString("channel","Manual")));
-        EditText note=input(f,"Catatan (opsional)",initial==null?"":initial.optString("note"),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,false);
-        Button date=calendar(f,"Tanggal",initial==null?Logic.today():initial.optString("date",Logic.today()));
-        sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> v,View view,int pos,long id){transferFields.setVisibility(pos==4?View.VISIBLE:View.GONE);}public void onNothingSelected(android.widget.AdapterView<?> v){}});
+        final int[] chosen={initType};
+        LinearLayout segments=row();segments.setBackground(bg(CARD2,17));segments.setPadding(dp(3),0,dp(3),0);
+        add(f,segments);gap(f,8);
+        EditText a=moneyInput(f,initial==null||(inbox&&initial.optInt("parser")<2)||initial.optLong("amount")==0?"":""+initial.optLong("amount"));
+        LinearLayout fields=tile(f);
+        MoneyField account=new MoneyField(fields,"Dompet","account",initial==null?FinanceLogic.UNKNOWN:FinanceLogic.account(initial));
+        MoneyField dest=new MoneyField(fields,"Ke dompet","account",initial==null?FinanceLogic.UNKNOWN:initial.optString("dest",FinanceLogic.UNKNOWN));
+        divider(fields);
+        MoneyField category=new MoneyField(fields,"Kategori","category",initial==null?"Umum":initial.optString("category","Umum"));
+        MoneyField meal=new MoneyField(fields,"Makan / jajan","meal",initial==null?FinanceLogic.MEALS[0]:initial.optString("meal",FinanceLogic.mealFrom(initial.optString("note"))));
+        divider(fields);
+        MoneyField channel=new MoneyField(fields,"Cara bayar","channel",initial==null?"Manual":initial.optString("channel","Manual"));
+        divider(fields);
+        MoneyField date=new MoneyField(fields,"Tanggal","date",initial==null?Logic.today():initial.optString("date",Logic.today()));
+        EditText note=new EditText(this);note.setHint("Tambahkan catatan (opsional)");note.setHintTextColor(MUTED);
+        note.setTextColor(WHITE);note.setTextSize(15);note.setMinHeight(dp(48));note.setBackground(bg(CARD,15));
+        note.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        note.setPadding(dp(14),dp(10),dp(14),dp(10));note.setText(initial==null?"":initial.optString("note"));
+        add(f,note);gap(f,8);
+        Runnable sync=()->{
+            int pos=chosen[0];
+            dest.line.setVisibility(pos==4?View.VISIBLE:View.GONE);
+            meal.line.setVisibility(pos==1?View.VISIBLE:View.GONE);
+            account.sync();dest.sync();category.sync();channel.sync();
+            segments.removeAllViews();
+            for(int i=0;i<3;i++){
+                final int idx=i;
+                String label=i==0?"Masuk":i==1?"Keluar":pos==4?"Pindah ▾":pos==2?"Tabung ▾":pos==3?"Tarik ▾":"Lainnya ▾";
+                boolean selected=idx==pos||(idx==2&&pos>=2&&pos<TYPES.length);
+                Button b=action(label,selected,()->{
+                    if(idx<2){chosen[0]=idx;account.onChange.run();}
+                    else new AlertDialog.Builder(this).setTitle("Jenis transaksi")
+                        .setItems(new String[]{TYPES[4],TYPES[2],TYPES[3]},(d,k)->{
+                            chosen[0]=k==0?4:k==1?2:3;account.onChange.run();
+                        }).show();
+                });
+                b.setSelected(selected);b.setPadding(dp(2),dp(8),dp(2),dp(8));
+                if(!selected)b.setTextColor(MUTED);
+                weight(segments,b);
+            }
+        };
+        account.onChange=dest.onChange=category.onChange=channel.onChange=sync;
+        meal.onChange=()->{
+            if(!meal.key.equals(FinanceLogic.MEALS[0])&&category.key.equals("Umum")&&!Catalog.hidden(store.data,"category","Makanan"))
+                category.choose("Makanan");
+        };
+        sync.run();
         CheckBox checked=new CheckBox(this);checked.setText("Saya sudah memastikan ini bukan catatan transaksi yang sama (jika ada nominal serupa).");checked.setTextColor(WHITE);
         if(inbox){
             add(f,checked);
             checked.setVisibility(FinanceLogic.possibleDuplicate(store.arr("transactions"),initial)?View.VISIBLE:View.GONE);
         }
-        openDialog(existing!=null?"Edit transaksi":inbox?"Konfirmasi transaksi":"Catat uang",f,"Simpan",()->{
-            int type=sp.getSelectedItemPosition();
+        sheet.submit("Simpan transaksi",()->{
+            int type=chosen[0];
             if(type<0||type>=TYPES.length)throw new Exception("Pilih jenis transaksi terlebih dahulu.");
-            long n=amount(a,false);String dt=date.getText().toString();if(LocalDate.parse(dt).isAfter(LocalDate.now()))throw new Exception("Tanggal transaksi tidak boleh di masa depan.");
-            String ac=account.getSelectedItem().toString(),to=dest.getSelectedItem().toString();if(FinanceLogic.UNKNOWN.equals(ac)&&existing==null)throw new Exception("Pilih sumber uang: Cash, bank, atau e-wallet.");
+            long n=amount(a,false);String dt=date.key;if(LocalDate.parse(dt).isAfter(LocalDate.now()))throw new Exception("Tanggal transaksi tidak boleh di masa depan.");
+            String ac=account.key,to=dest.key;
+            if(ac.isEmpty()||category.key.isEmpty()||channel.key.isEmpty()||(type==4&&to.isEmpty()))throw new Exception("Lengkapi dompet, kategori dan cara bayar.");
+            if(FinanceLogic.UNKNOWN.equals(ac)&&existing==null)throw new Exception("Pilih sumber uang: Cash, bank, atau e-wallet.");
             if(type==4&&(FinanceLogic.UNKNOWN.equals(to)||to.equals(ac)))throw new Exception("Pilih akun tujuan yang berbeda.");
-            String selectedMeal=type==1?meal.getSelectedItem().toString():FinanceLogic.MEALS[0];String cat=type==1&&!selectedMeal.equals(FinanceLogic.MEALS[0])?"Makanan":category.getSelectedItem().toString();
+            String selectedMeal=type==1?meal.key:FinanceLogic.MEALS[0];String cat=category.key;
             String id=existing==null?Store.id():existing.optString("id");String origin=inbox?proposal.optString("id"):existing==null?"":existing.optString("originId","");
-            JSONObject next=Store.obj("id",id,"type",TYPE_KEYS[type],"amount",n,"date",dt,"note",text(note),"category",cat,"account",ac,"dest",type==4?to:FinanceLogic.UNKNOWN,"meal",selectedMeal,"channel",channel.getSelectedItem().toString(),"source",initial==null?"Manual":initial.optString("source","Manual"),"originId",origin);
+            JSONObject next=Store.obj("id",id,"type",TYPE_KEYS[type],"amount",n,"date",dt,"note",text(note),"category",cat,"account",ac,"dest",type==4?to:FinanceLogic.UNKNOWN,"meal",selectedMeal,"channel",channel.key,"source",initial==null?"Manual":initial.optString("source","Manual"),"originId",origin);
             if(!origin.isEmpty()||"Impor teks".equals(next.optString("source")))Store.put(next,"parser",2);
             store.reload();
+            for(String kind:Catalog.GROUPS){
+                String key=next.optString(kind);
+                if((key.startsWith("@")&&!Catalog.known(store.data,kind,key))||
+                    (Catalog.hidden(store.data,kind,key)&&(existing==null||!key.equals(existing.optString(kind)))))
+                    throw new Exception("Pilih "+groupTitle(kind).toLowerCase()+" yang aktif.");
+            }
+            if(type==4&&(!Catalog.known(store.data,"account",to)||(Catalog.hidden(store.data,"account",to)&&
+                (existing==null||!to.equals(existing.optString("dest"))))))throw new Exception("Pilih dompet tujuan aktif.");
             JSONArray tx=store.arr("transactions");if(inbox){for(int i=0;i<tx.length();i++){JSONObject t=tx.optJSONObject(i);if(!origin.isEmpty()&&origin.equals(t.optString("originId"))){FinanceInbox.remove(this,origin);show("Usulan sudah pernah dicatat.");return true;}}
                 if(FinanceInbox.draft(this,origin)==null)throw new Exception("Usulan sudah tidak tersedia.");
                 if(FinanceLogic.possibleDuplicate(tx,next)&&!checked.isChecked()){
@@ -483,11 +757,11 @@ public class MainActivity extends Activity {
         LinearLayout f=dialogBody();notice(f,parsed.size()+" transaksi dipahami. "+rejected.size()+" baris dilewati"+(rejected.isEmpty()?".":": "+rejected.toString()+". Perbaiki dan impor ulang jika perlu."));
         notice(f,"Pilih baris yang ingin dicatat. Baris dengan jenis/sumber belum jelas, atau kemungkinan duplikat, masuk kotak tinjau. Tidak ada uang yang dipindahkan.");
         CheckBox[] checks=new CheckBox[parsed.size()];
-        for(int j=0;j<parsed.size();j++){JSONObject d=parsed.get(j);CheckBox b=new CheckBox(this);b.setTextColor(WHITE);b.setChecked(true);String ty=d.optString("type");String label=ty.equals("review")?"Jenis perlu dipilih":TYPES[find(TYPE_KEYS,ty)];b.setText(d.optString("date")+" · "+Logic.money(d.optLong("amount"))+"\n"+label+" · "+FinanceLogic.account(d)+(ty.equals("transfer")?" → "+d.optString("dest",FinanceLogic.UNKNOWN):"")+"\n"+d.optString("note"));checks[j]=b;add(f,b);divider(f);}
+        for(int j=0;j<parsed.size();j++){JSONObject d=parsed.get(j);CheckBox b=new CheckBox(this);b.setTextColor(WHITE);b.setChecked(true);String ty=d.optString("type");String label=ty.equals("review")?"Jenis perlu dipilih":TYPES[find(TYPE_KEYS,ty)];b.setText(d.optString("date")+" · "+Logic.money(d.optLong("amount"))+"\n"+label+" · "+labelOf("account",FinanceLogic.account(d))+(ty.equals("transfer")?" → "+labelOf("account",d.optString("dest",FinanceLogic.UNKNOWN)):"")+"\n"+d.optString("note"));checks[j]=b;add(f,b);divider(f);}
         openDialog("Pratinjau impor",f,"Simpan pilihan",()->{
             store.reload();JSONArray tx=store.arr("transactions");ArrayList<JSONObject> queue=new ArrayList<>();int saved=0,chosen=0;
             for(int i=0;i<parsed.size();i++){if(!checks[i].isChecked())continue;chosen++;JSONObject d=parsed.get(i);String type=d.optString("type"),src=FinanceLogic.account(d),dest=d.optString("dest");
-                boolean incomplete=type.equals("review")||src.equals(FinanceLogic.UNKNOWN)||(type.equals("transfer")&&(dest.equals(FinanceLogic.UNKNOWN)||src.equals(dest)))||FinanceLogic.possibleDuplicate(tx,d);
+                boolean incomplete=Catalog.hidden(store.data,"account",src)||Catalog.hidden(store.data,"account",dest)||Catalog.hidden(store.data,"category",d.optString("category"))||Catalog.hidden(store.data,"channel",d.optString("channel"))||type.equals("review")||src.equals(FinanceLogic.UNKNOWN)||(type.equals("transfer")&&(dest.equals(FinanceLogic.UNKNOWN)||src.equals(dest)))||FinanceLogic.possibleDuplicate(tx,d);
                 if(incomplete){queue.add(d);continue;}
                 Store.put(d,"id",Store.id());Store.put(d,"originId","");tx.put(d);saved++;
             }
@@ -655,6 +929,20 @@ public class MainActivity extends Activity {
         add(c,txt(PaymentNotificationListener.status(this),16,WHITE,true));gap(c,5);
         notice(c,FinanceInbox.enabledCount(this)+" aplikasi dipilih  ·  Pemberitahuan usulan "+(alerts?"aktif":"mati"));
         notice(c,"Notifikasi pembayaran yang dikenali masuk ke Uang → Usulan transaksi. Saldo berubah setelah kamu menyimpan.");
+        if(!allowed){
+            add(c,txt("Akses baca notifikasi belum diizinkan",15,WHITE,true));gap(c,5);
+            notice(c,"Jika Android menampilkan “App was denied access”, buka Info aplikasi → ⋮ → Izinkan setelan terbatas bila tersedia. Lalu kembali dan izinkan akses notifikasi.");
+            notice(c,"Akses ini luas dan dapat membuka informasi pribadi. Lanjutkan hanya jika kamu memercayai aplikasi. Catat manual atau tempel transaksi tetap bisa tanpa izin.");
+            button(c,"Tempel catatan",false,this::importDialog);
+            button(c,"Info aplikasi",false,()->{
+                try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+                catch(Exception e){show("Buka Setelan → Aplikasi → Bagus Life OS.");}
+            });
+            button(c,"Panduan Android",false,()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://support.google.com/android/answer/12623953?hl=id")));}
+                catch(Exception e){show("Gunakan tautan bantuan di peringatan Android.");}
+            });
+        }
         if(!active||!allowed){
             button(c,active?"Buka akses":"Aktifkan deteksi",true,()->confirm("Izinkan deteksi pembayaran?",
                 "Android memberikan akses luas ke notifikasi. Life OS menyaring aplikasi yang kamu pilih di HP dan menyimpan usulan tanpa teks asli. Lanjutkan jika setuju.",
@@ -789,19 +1077,47 @@ public class MainActivity extends Activity {
         }
         Reminders.test(this);show("Uji dikirim dari HP. Periksa jam.");
     }
-    void openingDialog(){LinearLayout f=dialogBody();notice(f,"Isi saldo sebelum transaksi pertama, per sumber. Saldo lama masuk ke Belum ditentukan. Pindahkan angka lama ke rekening/cash yang benar dan set Belum ditentukan ke 0 agar tidak dihitung ganda.");JSONObject w=FinanceLogic.openings(store.data);EditText[] es=new EditText[FinanceLogic.ACCOUNTS.length];
-        for(int j=0;j<es.length;j++){String account=FinanceLogic.ACCOUNTS[j];es[j]=input(f,account,String.valueOf(w.optLong(account,0)),InputType.TYPE_CLASS_NUMBER,false);}
-        openDialog("Saldo awal per sumber",f,"Simpan",()->{JSONObject next=new JSONObject();for(int j=0;j<es.length;j++)Store.put(next,FinanceLogic.ACCOUNTS[j],amount(es[j],true));store.reload();Store.put(store.data,"walletOpening",next);Store.put(store.data,"opening",FinanceLogic.openingTotal(next));store.save();return true;},null);
+    void openingDialog(){LinearLayout f=dialogBody();notice(f,"Isi saldo sebelum transaksi pertama, per sumber. Saldo lama masuk ke Belum ditentukan. Pindahkan angka lama ke rekening/cash yang benar dan set Belum ditentukan ke 0 agar tidak dihitung ganda.");JSONObject w=FinanceLogic.openings(store.data);List<String> keys=Catalog.ids(store.data,"account",true);
+        keys.removeIf(k->Catalog.hidden(store.data,"account",k)&&w.optLong(k)==0);
+        EditText[] es=new EditText[keys.size()];
+        for(int j=0;j<es.length;j++){String account=keys.get(j);es[j]=input(f,labelOf("account",account),String.valueOf(w.optLong(account,0)),InputType.TYPE_CLASS_NUMBER,false);}
+        openDialog("Saldo awal per sumber",f,"Simpan",()->{JSONObject next=new JSONObject();for(int j=0;j<es.length;j++)Store.put(next,keys.get(j),amount(es[j],true));if(FinanceLogic.openingTotal(next)>100000000000000L)throw new Exception("Total saldo awal terlalu besar.");
+            store.reload();Store.put(store.data,"walletOpening",next);Store.put(store.data,"opening",FinanceLogic.openingTotal(next));saveChoices();return true;},null);
     }
     void sourcesDialog(){
-        LinearLayout f=dialogBody();notice(f,"Centang hanya aplikasi keuangan yang kamu gunakan. Matikan aplikasi yang tidak ingin dipantau.");JSONArray src=FinanceInbox.sources(this);CheckBox[] check=new CheckBox[src.length()];
-        for(int i=0;i<src.length();i++){JSONObject o=src.optJSONObject(i);CheckBox b=new CheckBox(this);b.setText(o.optString("label")+" · "+o.optString("account"));b.setTextColor(WHITE);b.setChecked(o.optBoolean("enabled"));check[i]=b;add(f,b);}
-        openDialog("Aplikasi terpilih",f,"Simpan",()->{for(int i=0;i<check.length;i++)Store.put(src.optJSONObject(i),"enabled",check[i].isChecked());FinanceInbox.saveSources(this,src);return true;},null);
+        Sheet sheet=new Sheet("Aplikasi terpilih");
+        notice(sheet.body,"Centang aplikasi yang kamu gunakan. Ketuk nama dompet untuk mengganti pilihan awal usulan baru.");
+        JSONArray src=FinanceInbox.sources(this);
+        List<String> keys=Catalog.ids(store.data,"account",false);
+        keys.remove(FinanceLogic.UNKNOWN);keys.add(0,FinanceLogic.UNKNOWN);
+        String[] labels=new String[keys.size()];
+        for(int i=0;i<keys.size();i++)labels[i]=labelOf("account",keys.get(i));
+        LinearLayout list=tile(sheet.body);
+        for(int i=0;i<src.length();i++){
+            if(i>0)divider(list);
+            JSONObject source=src.optJSONObject(i);String app=source.optString("label");
+            LinearLayout line=row();
+            CheckBox cb=new CheckBox(this);cb.setText(app);cb.setTextColor(WHITE);
+            cb.setTextSize(14);cb.setMinimumHeight(dp(48));cb.setChecked(source.optBoolean("enabled"));
+            cb.setOnCheckedChangeListener((v,on)->Store.put(source,"enabled",on));weight(line,cb);
+            String current=source.optString("account");
+            if(!keys.contains(current)){current=FinanceLogic.UNKNOWN;Store.put(source,"account",current);}
+            TextView wallet=txt(labelOf("account",current)+"  ▾",13,MINT,true);
+            wallet.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);wallet.setMinimumHeight(dp(48));
+            wallet.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Dompet untuk "+app)
+                .setItems(labels,(d,index)->{
+                    Store.put(source,"account",keys.get(index));wallet.setText(labels[index]+"  ▾");
+                }).show());
+            weight(line,wallet);add(list,line);
+        }
+        sheet.submit("Simpan pilihan",()->{FinanceInbox.saveSources(this,src);return true;},null);
     }
     void addSourceDialog(){
         LinearLayout f=dialogBody();notice(f,"Untuk bank atau e-wallet lain. Ambil ID aplikasi dari tautan Google Play (bagian id=); pilih sumber uang. Jangan masukkan aplikasi non-keuangan.");
-        EditText label=input(f,"Nama aplikasi","",InputType.TYPE_CLASS_TEXT,false);EditText pkg=input(f,"ID paket aplikasi","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,false);Spinner method=spinner(f,"Sumber uang default",FinanceLogic.ACCOUNTS,0);
-        openDialog("Tambahkan sumber",f,"Simpan",()->{String id=text(pkg),name=text(label);if(!id.matches("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*){1,8}")||name.isEmpty()||name.length()>40||id.equals(getPackageName()))throw new Exception("ID paket/nama aplikasi tidak valid.");JSONArray src=FinanceInbox.sources(this);for(int i=0;i<src.length();i++)if(id.equals(src.optJSONObject(i).optString("package")))throw new Exception("Aplikasi sudah ada.");if(src.length()>=30)throw new Exception("Maksimal 30 sumber.");src.put(Store.obj("package",id,"label",name,"account",method.getSelectedItem().toString(),"enabled",true));FinanceInbox.saveSources(this,src);return true;},null);
+        EditText label=input(f,"Nama aplikasi","",InputType.TYPE_CLASS_TEXT,false);EditText pkg=input(f,"ID paket aplikasi","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI,false);List<String> keys=Catalog.ids(store.data,"account",false);keys.remove(FinanceLogic.UNKNOWN);keys.add(0,FinanceLogic.UNKNOWN);
+        String[] labels=new String[keys.size()];for(int i=0;i<labels.length;i++)labels[i]=labelOf("account",keys.get(i));
+        Spinner method=spinner(f,"Dompet default",labels,0);
+        openDialog("Tambahkan sumber",f,"Simpan",()->{String id=text(pkg),name=text(label);if(!id.matches("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*){1,8}")||name.isEmpty()||name.length()>40||id.equals(getPackageName()))throw new Exception("ID paket/nama aplikasi tidak valid.");JSONArray src=FinanceInbox.sources(this);for(int i=0;i<src.length();i++)if(id.equals(src.optJSONObject(i).optString("package")))throw new Exception("Aplikasi sudah ada.");if(src.length()>=30)throw new Exception("Maksimal 30 sumber.");src.put(Store.obj("package",id,"label",name,"account",keys.get(method.getSelectedItemPosition()),"enabled",true));FinanceInbox.saveSources(this,src);return true;},null);
     }
     void mealSettings(){
         LinearLayout f=dialogBody();CheckBox[] on=new CheckBox[2];Button[] time=new Button[2];

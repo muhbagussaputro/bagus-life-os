@@ -184,7 +184,8 @@ public class PaymentNotificationListener extends NotificationListenerService {
             +FinanceLogic.normalize(title)+"|"+FinanceLogic.normalize(message));
         String event=FinanceInbox.hash(fingerprint+"|"+sbn.getPostTime());
         synchronized(FinanceInbox.class){
-            if(current!=this||!FinanceInbox.capture(this)||FinanceInbox.source(this,sbn.getPackageName())==null)return 0;
+            JSONObject active=FinanceInbox.source(this,sbn.getPackageName());
+            if(current!=this||!FinanceInbox.capture(this)||active==null||!source.optString("account").equals(active.optString("account")))return 0;
             JSONObject seen=FinanceInbox.object(this,"seen");
             if(seen.has(event)||FinanceLogic.repeat(seen,fingerprint,System.currentTimeMillis())||
                 (replay&&FinanceLogic.recentNotification(seen.optLong(fingerprint),System.currentTimeMillis())))return 3;
