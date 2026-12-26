@@ -1,0 +1,38 @@
+name: Android CI
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install required Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Test core bookkeeping, sleep and scheduling logic
+        run: |
+          mkdir -p /tmp/lifeos-tests
+          curl --fail --silent --show-error --location https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o /tmp/lifeos-tests/json.jar
+          javac -cp /tmp/lifeos-tests/json.jar -d /tmp/lifeos-tests app/src/main/java/id/alexander/lifeos/Logic.java app/src/main/java/id/alexander/lifeos/FinanceLogic.java app/src/main/java/id/alexander/lifeos/UpdateLogic.java tests/LogicTest.java tests/FinanceTest.java tests/UpdateTest.java
+          java -cp /tmp/lifeos-tests:/tmp/lifeos-tests/json.jar id.alexander.lifeos.LogicTest
+          java -cp /tmp/lifeos-tests:/tmp/lifeos-tests/json.jar id.alexander.lifeos.FinanceTest
+          java -cp /tmp/lifeos-tests:/tmp/lifeos-tests/json.jar id.alexander.lifeos.UpdateTest
+      - name: Build debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bagus-Life-OS-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

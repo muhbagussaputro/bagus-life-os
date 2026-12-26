@@ -1,2 +1,60 @@
-# bagus-life-os
-Private Android life management: habits, finance, reminders and app updates.
+# Bagus Life OS — v1.2.0
+
+Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet hanya untuk pembaruan GitHub.
+
+## Mulai memakai APK
+
+1. Instal APK yang ditandatangani. Bila Android meminta izin memasang aplikasi dari sumber ini, izinkan sumber yang kamu gunakan untuk membuka APK; matikan lagi izin setelah selesai.
+2. Buka pengaturan dalam aplikasi. Isi saldo awal (uang yang benar-benar tersedia sebelum transaksi dicatat); isi target pemasukan dan target pernikahan sesuai kemampuan.
+3. Pilih **Aktifkan semua pengingat** atau edit rutinitas satu per satu. Beri izin notifikasi, izinkan alarm presisi bila perangkat mendukung, lalu tekan **Uji notifikasi**.
+4. Edit jadwal rutinitas, hari, dan waktu sesuai kehidupan nyata. Jadwal ibadah manual, tidak menghitung lokasi/waktu salat. Jadwal default sementara, bukan jadwal yang harus dipaksakan.
+5. Pencatatan uang mendukung entri manual, usulan notifikasi, dan impor teks dengan pratinjau. Menabung memindahkan uang dari saldo tersedia ke dana pernikahan; menarik melakukan kebalikannya. Ini bukan transfer rekening sungguhan.
+6. Catat mulai tidur, bangun, dan jenis tidur. Checklist kesiapan rumah tangga membantu refleksi pribadi; bukan penentu otomatis kesiapan.
+7. Ekspor cadangan JSON secara berkala di pengaturan. Simpan cadangan di tempat aman. Menghapus aplikasi tanpa cadangan dapat menghapus data. Restore mengganti semua data yang ada.
+
+## Pengembangan dan signature update
+
+- Source native Java berada di app/src/main/java/id/alexander/lifeos.
+- Project Gradle dapat dibuka di Android Studio, dengan SDK platform 35 dan AGP 8.7.3. Build Gradle debug/studio menggunakan signature debug berbeda; jangan instal di atas APK rilis tanpa backup.
+- Skrip build-apk.sh membangun APK rilis dengan Android SDK build-tools 35.0.0, Android platform 35, JRE, Eclipse ECJ 3.39.0, zip dan keytool. Set ANDROID_HOME dan ECJ_JAR sesuai lokasi pada mesin.
+- Folder lokal **private-signing** (tidak masuk Git) memuat private key penandatangan aplikasi personal dan password-nya agar versi berikutnya bisa diperbarui tanpa uninstall. Salinan tersimpan dalam paket source privat di Library. Simpan bundle ini privat. Jangan unggah key atau password ke GitHub, baik repository publik maupun privat. APK rilis tidak berisi private key. Jangan mengganti package/signing identity; tingkatkan versionCode untuk update.
+- Format data local JSON schema 1. Penyimpanan melalui SharedPreferences privat. Tidak ada sync cloud, lock biometrik/PIN dalam aplikasi, atau enkripsi ekspor. Internet dipakai hanya oleh updater GitHub; tidak ada pengiriman data keuangan maupun notifikasi transaksi. Perlindungan bergantung pada sandbox aplikasi dan kunci perangkat.
+- Riwayat checklist dihitung berdasarkan definisi rutinitas saat ini; perubahan jadwal atau penghapusan rutinitas dapat mengubah ringkasan historis.
+- Pengingat bergantung pada izin notifikasi dan alarm, pembatasan daya produsen, Do Not Disturb dan force-stop; tanpa izin alarm presisi, waktu mungkin bergeser. Jadwal kembali dipasang saat boot dan perubahan waktu/zona waktu.
+- Tes logika standalone ada di tests/LogicTest.java. Jalankan dengan ECJ/JDK dan library org.json (20240303).
+- Validasi build: aapt2 link, ECJ compile, D8 dex, zipalign, APK signature v2/v3 valid, 11 pemeriksaan logika lama + 38 pemeriksaan finansial lulus menggunakan notifikasi sintetis. Belum diuji di emulator/HP nyata; tes penerimaan pertama diperlukan.
+
+## GitHub dan pemeliharaan
+
+- GitHub Actions menjalankan tes Logic dan membuat APK debug pada setiap push ke main / pull request. APK CI memakai debug signing, bukan signature rilis personal. Jangan instal APK debug di atas aplikasi rilis.
+- Perbaikan berikutnya: buat branch, jalankan tes, review perubahan, merge, naikkan versionCode dan versionName, lalu buat APK rilis menggunakan private-signing yang disimpan lokal.
+- Jangan commit backup data pribadi, kredensial ataupun artefak build.
+
+
+## Versi 1.1.0 — Asisten keuangan lokal
+
+- **Pengaturan > Deteksi notifikasi transaksi**: Aktifkan akses notifikasi Android dan izin notifikasi Life OS. Pilih BRImo, Shopee, ShopeePay, DANA, GoPay, OVO, LinkAja, Gojek; sumber tambahan dapat dimasukkan menggunakan ID paket resmi aplikasi bank/e-wallet di Google Play. Aplikasi tidak menggunakan API bank, tidak mengakses PIN/OTP/mutasi rekening, dan tidak melakukan pembayaran. Akses notifikasi Android secara teknis luas; pemrosesan dibatasi paket yang dipilih sebelum membaca teks. Pesan keamanan, promo, gagal/pending, dan QRIS tanpa indikasi transaksi berhasil diabaikan. Teks notifikasi asli tidak disimpan; usulan berisi nominal (jika dapat diurai), tanggal, sumber, kategori, kanal, jenis dugaan, dan catatan ringkas. Hash satu arah untuk deduplikasi disimpan lokal dan dibersihkan setelah 24 jam saat transaksi baru masuk; notifikasi ulang dalam 10 menit difilter. Usulan masuk antrian lokal (maksimum 200); usulan baru tidak ditampung bila antrian penuh sampai ditinjau.
+- **Konfirmasi**: Ketuk notifikasi atau Keuangan > Tinjau usulan. Periksa jumlah dan jenis, pilih sumber akun serta tujuan untuk transfer sebelum Simpan. Top up ke e-wallet diperlakukan sebagai usulan transfer, bukan belanja. Jika ada nominal sejenis di tanggal yang sama, konfirmasi duplikasi diperlukan. Shopee dan Gojek bisa menggunakan banyak metode bayar sehingga sumber harus dipilih. Format notifikasi berbeda/tersembunyi/ditahan sistem, sehingga deteksi tidak dijamin; hasil parser diuji dengan contoh sintetis, bukan notifikasi dari akun perbankan pengguna. Sideload pada versi Android tertentu mungkin membatasi pemberian izin akses notifikasi; ikuti pengaturan resmi perangkat dan hanya berikan izin jika kamu merasa nyaman.
+- **Saldo per sumber**: Cash, BRImo, ShopeePay, DANA, GoPay, OVO, LinkAja, BCA, Mandiri, BNI, Bank lain, E-wallet lain. Saldo awal versi sebelumnya muncul di Belum ditentukan. Isi saldo awal setiap akun pada titik sebelum transaksi pertama dan kurangi Belum ditentukan agar tidak ganda; catatan historis tanpa akun bisa diedit. Saldo adalah rekonstruksi catatan, bukan saldo rekening real-time. Transfer antar akun mengurangi akun asal dan menambah akun tujuan tanpa memengaruhi total pendapatan/pengeluaran.
+- **Impor teks**: Keuangan > Tempel catatan; satu transaksi per baris, nominal IDR utuh (Rp25.000, 25rb, 25000), tanggal YYYY-MM-DD atau DD/MM/YYYY; jika tidak ada tanggal gunakan hari ini, "kemarin" didukung. Contoh: 2026-12-26 makan siang 25rb cash; 2026-12-26 pemasukan Rp100.000 BRI; 2026-12-26 top up dari BRI ke DANA Rp50.000 (masing-masing baris). Pilih hasil dalam pratinjau; transaksi lengkap disimpan setelah tombol Simpan pilihan. Transaksi ambigu/duplikat masuk kotak tinjau. Teks paragraf panjang dan mutasi PDF/gambar belum diimpor langsung. Maksimum 200 baris sekali impor.
+- **Pengingat makan**: Default pukul 13:00 dan 19:00 waktu lokal perangkat. Notifikasi hanya muncul apabila transaksi dengan penanda makan yang sesuai belum dicatat dan belum ditandai "Tidak ada biaya". Bisa disesuaikan di Pengaturan. Setelah ketuk Catat, pilih akun/nominal/kategori, tambah jajan atau belanja kecil dari Keuangan. Pengingat dipengaruhi izin notifikasi, alarm presisi, penghemat baterai, dan aplikasi yang di-force-stop. Tidak perlu membuat transaksi Rp0.
+- **Backup**: Ekspor JSON mencakup saldo awal, transaksi dan sumbernya, target, rutinitas, jurnal, tidur. Preferensi tambahan notifikasi, kotak usulan, dan penanda makan tanpa biaya bersifat lokal di luar backup. Cadangan tidak terenkripsi; simpan privat. Restore backup dari versi 1.0.x tetap didukung. Jangan downgrade setelah transaksi transfer baru tercatat.
+- **Upgrade**: Package id.alexander.lifeos tetap, versionCode 3, signing key sama dengan 1.0.0/1.0.1. Install menimpa aplikasi lama; ekspor cadangan sebelum memperbarui. Jangan membagikan signing key atau berkas backup ke GitHub. Aplikasi masih belum memiliki PIN/biometrik internal.
+
+### Checklist penerimaan perangkat fisik
+1. Instal versi 1.1.0 sebagai pembaruan tanpa menghapus app lama; data lama tetap.
+2. Aktifkan notifikasi dan listener, pilih sumber, lakukan pengujian dari transaksi yang memang kamu lakukan. Jangan melakukan transaksi hanya demi menguji.
+3. Periksa usulan QRIS, lalu pilih metode dan kategori, konfirmasi, pastikan saldo hanya berubah sekali. Abaikan duplikat dari notifikasi aplikasi berbeda.
+4. Tempel tiga baris contoh dengan tanggal sesuai hari saat ini; cek pratinjau sebelum simpan.
+5. Ubah jam pengingat makan ke beberapa menit ke depan: notifikasi muncul bila belum tercatat; catat atau tandai tidak ada biaya, ulangi pengujian pada slot lain.
+6. Pastikan transfer BRI ke DANA mengubah kedua saldo tetapi tidak mengubah total pengeluaran.
+
+## Versi 1.2.0 — Pembaruan aplikasi dari GitHub
+
+- Package tetap `id.alexander.lifeos`, versionCode 4. Instal APK rilis ini di atas v1.1.0, jangan uninstall.
+- Di Pengaturan > Pembaruan aplikasi, cek manual atau aktifkan/nonaktifkan cek periodik. Pengecekan otomatis saat membuka aplikasi (maksimal sekitar sekali per hari) dan JobScheduler harian apabila jaringan tersedia. Android dapat menunda job; notifikasi perlu diizinkan. Unduh/pasang hanya jika pengguna mengetuk tombol.
+- Sumber tetap: `muhbagussaputro/bagus-life-os`. Repo private memerlukan fine-grained personal access token yang dibatasi ke repo ini, Contents: Read-only, dengan kedaluwarsa. Masukkan di aplikasi, bukan di chat/source code. Token dienkripsi AES-GCM memakai Android Keystore; tidak ikut backup; dapat dihapus. Token tidak diteruskan saat redirect ke CDN. Tidak ada credential tertanam.
+- Protokol rilis: stable GitHub Release dengan tag `vMAJOR.MINOR.PATCH`, bukan draft/prerelease, dan satu attachment persis `Bagus-Life-OS-vMAJOR.MINOR.PATCH.apk`. APK harus ditandatangani key rilis yang sama, package sama dan versionCode lebih tinggi. Jangan gunakan debug build. Unduh HTTPS melalui allowlist host GitHub, batas 50 MiB, periksa ukuran, checksum SHA-256 bila API menyediakan, versi, paket dan tanda tangan. Package installer Android memvalidasi lagi.
+- Instalasi meminta izin sumber tidak dikenal ONE TIME untuk Bagus Life OS dan persetujuan Android setiap kali. Setelah memberi izin, tekan Pasang APK yang sudah diunduh. Jika izin tidak diberikan, data lama tidak berubah. Tidak ada instalasi diam-diam.
+- Pengaturan server: buat repo pribadi `bagus-life-os` pada akun pemilik. Push source dan publish signed APK sebagai release asset. Jangan unggah private signing key, password, token atau backup finansial. Repo dan release belum tersedia pada saat build 1.2.0; koneksi end-to-end tetap perlu diuji setelah repo/rilis siap.
+- Checklist uji perangkat: instal 1.2.0, cek saldo/habit/izin lama; cek repo private tanpa token (gagal informatif), simpan token baca saja, cek release stabil baru, unduh dan verifikasi, izinkan sumber instalasi, konfirmasi update dengan data tetap; uji token kadaluwarsa, versi downgrade, APK salah package/signature, unduhan putus, notifikasi dan opsi matikan cek otomatis.

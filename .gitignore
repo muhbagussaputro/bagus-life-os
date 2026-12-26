@@ -1,0 +1,21 @@
+# Android build outputs and generated files
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+*.apk
+*.aab
+*.idsig
+# User-only signing material and personal backups
+private-signing/
+*.jks
+*.keystore
+*.p12
+*.pfx
+password.txt
+*.env
+.env
+*.json.backup
+Alexander-LifeOS-*.json
+Bagus-LifeOS-*.json
