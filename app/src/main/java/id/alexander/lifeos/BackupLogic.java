@@ -1,0 +1,73 @@
+package id.alexander.lifeos;
+import org.json.*;
+import java.time.*;
+import java.util.*;
+
+/** Versioned, local-only backup format. No permission, login or updater credentials are exported. */
+final class BackupLogic {
+    static final String FORMAT="bagus-life-os-backup";
+    static final int LIMIT=8_000_000;
+    static final String[] CORE={"schema","name","nameMigration","opening","walletOpening","weddingTarget","weddingDate","wake","bed","incomeGoal","dayDone","transactions","sleep","journal","habits","readiness"};
+    static JSONObject copyFields(JSONObject source,String... keys)throws JSONException{
+        JSONObject out=new JSONObject();for(String k:keys)if(source.has(k))out.put(k,source.get(k));return out;
+    }
+    static final class Data {
+        final JSONObject ledger,finance;final boolean legacy;
+        Data(JSONObject l,JSONObject f,boolean old){ledger=l;finance=f;legacy=old;}
+        String summary(){
+            return "Rutinitas: "+ledger.optJSONArray("habits").length()+"\nTransaksi: "+ledger.optJSONArray("transactions").length()+"\nCatatan tidur: "+ledger.optJSONArray("sleep").length()+"\nJurnal: "+ledger.optJSONObject("journal").length()+"\n"+(legacy?"Cadangan versi lama; pengaturan makan dan kotak transaksi yang sekarang tidak diganti.":"Usulan transaksi: "+finance.optJSONArray("drafts").length()+"\nPengaturan sumber pembayaran dan makan ikut dipulihkan.");
+        }
+    }
+    static JSONObject archive(JSONObject ledger,JSONObject finance)throws Exception{
+        JSONObject core=copyFields(ledger,CORE);validateLedger(core);
+        JSONObject f=cleanFinance(finance);
+        return new JSONObject().put("format",FORMAT).put("version",2).put("created",Instant.now().toString()).put("data",core).put("finance",f);
+    }
+    static Data parse(JSONObject doc)throws Exception{
+        if(doc.has("format")){
+            if(!FORMAT.equals(doc.getString("format"))||doc.getInt("version")!=2)throw new Exception("Format cadangan tidak didukung.");
+            JSONObject core=copyFields(doc.getJSONObject("data"),CORE);validateLedger(core);
+            return new Data(core,cleanFinance(doc.getJSONObject("finance")),false);
+        }
+        JSONObject core=copyFields(doc,CORE);validateLedger(core);return new Data(core,null,true);
+    }
+    static JSONObject cleanFinance(JSONObject f)throws Exception{
+        JSONArray src=f.getJSONArray("sources"),pending=f.getJSONArray("drafts"),sources=new JSONArray(),drafts=new JSONArray();
+        if(src.length()>30||pending.length()>200)throw new Exception("Sumber atau usulan transaksi terlalu banyak.");
+        HashSet<String> ids=new HashSet<>();
+        for(int i=0;i<src.length();i++){
+            JSONObject o=src.getJSONObject(i);String pkg=o.getString("package"),name=o.getString("label");
+            if(!pkg.matches("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*){1,8}")||pkg.equals("id.alexander.lifeos")||!ids.add(pkg)||name.trim().isEmpty()||name.length()>40||!FinanceLogic.validAccount(o.getString("account")))throw new Exception("Sumber pembayaran cadangan tidak valid.");
+            o.getBoolean("enabled");sources.put(copyFields(o,"package","label","account","enabled"));
+        }
+        ids.clear();
+        for(int i=0;i<pending.length();i++){
+            JSONObject o=pending.getJSONObject(i);String id=o.getString("id"),type=o.getString("type");
+            long n=o.getLong("amount");if(id.isEmpty()||id.length()>100||!ids.add(id)||!type.matches("review|income|expense|save|withdraw|transfer")||n<0||n>FinanceLogic.MAX||!FinanceLogic.validAccount(o.getString("account")))throw new Exception("Usulan transaksi cadangan tidak valid.");
+            LocalDate.parse(o.getString("date"));if(o.has("dest")&&!FinanceLogic.validAccount(o.getString("dest")))throw new Exception("Tujuan transaksi tidak valid.");
+            if(o.has("meal")&&!FinanceLogic.validMeal(o.getString("meal")))throw new Exception("Kategori makan tidak valid.");
+            drafts.put(copyFields(o,"id","received","type","amount","account","dest","category","meal","date","note","source","channel"));
+        }
+        JSONObject no=f.getJSONObject("mealNoCost"),marks=new JSONObject();
+        if(no.length()>2000)throw new Exception("Riwayat makan terlalu banyak.");
+        Iterator<String> keys=no.keys();while(keys.hasNext()){String k=keys.next();if(!k.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}:[01]"))throw new Exception("Tanggal makan tidak valid.");LocalDate.parse(k.substring(0,10));if(no.getBoolean(k))marks.put(k,true);}
+        JSONObject out=new JSONObject().put("sources",sources).put("drafts",drafts).put("mealNoCost",marks);
+        for(int i=0;i<2;i++){String time=f.getString("mealTime"+i);if(!time.matches("[0-9]{2}:[0-9]{2}"))throw new Exception("Jam makan tidak valid.");LocalTime.parse(time);out.put("mealTime"+i,time).put("mealEnabled"+i,f.getBoolean("mealEnabled"+i));}
+        return out;
+    }
+    static void validateLedger(JSONObject d)throws Exception{
+        if(d.getInt("schema")!=1)throw new Exception("Versi cadangan tidak didukung.");
+        for(String k:new String[]{"habits","transactions","sleep"}){JSONArray a=d.getJSONArray(k);if(a.length()>25000)throw new Exception("Cadangan terlalu besar.");}
+        d.getJSONObject("dayDone");d.getJSONObject("journal");
+        d.getString("name");JSONObject w=d.optJSONObject("walletOpening");if(w!=null){for(String a:FinanceLogic.ACCOUNTS){long val=w.optLong(a,0);if(val<0||val>FinanceLogic.MAX)throw new Exception("Saldo awal per sumber tidak valid.");}if(FinanceLogic.openingTotal(w)!=d.getLong("opening"))throw new Exception("Saldo awal tidak konsisten.");}for(String k:new String[]{"opening","weddingTarget","incomeGoal"}){long n=d.getLong(k);if(n < -100000000000000L||n>100000000000000L)throw new Exception("Jumlah tidak valid.");}
+        LocalDate.parse(d.getString("weddingDate"));LocalTime.parse(d.getString("wake"));LocalTime.parse(d.getString("bed"));
+        java.util.HashSet<String> ids=new java.util.HashSet<>();
+        JSONArray h=d.getJSONArray("habits");
+        for(int i=0;i<h.length();i++){JSONObject o=h.getJSONObject(i);if(!ids.add(o.getString("id")))throw new Exception("ID duplikat.");o.getString("title");o.getString("category");LocalTime.parse(o.getString("time"));if(!o.getString("days").matches("[01]{7}"))throw new Exception("Hari tidak valid.");o.getBoolean("notify");}
+        JSONArray t=d.getJSONArray("transactions");ids.clear();
+        for(int i=0;i<t.length();i++){JSONObject o=t.getJSONObject(i);if(!ids.add(o.getString("id")))throw new Exception("ID duplikat.");if(!o.getString("type").matches("income|expense|save|withdraw|transfer"))throw new Exception("Transaksi tidak valid.");long n=o.getLong("amount");if(n<=0||n>1000000000000L)throw new Exception("Jumlah tidak valid.");LocalDate.parse(o.getString("date"));o.getString("note");o.getString("category");if(o.has("account")&&!FinanceLogic.validAccount(o.getString("account")))throw new Exception("Sumber uang tidak valid.");if(o.optString("type").equals("transfer")){String from=o.optString("account"),to=o.optString("dest");if(!FinanceLogic.validAccount(from)||!FinanceLogic.validAccount(to)||from.equals(to)||FinanceLogic.UNKNOWN.equals(from)||FinanceLogic.UNKNOWN.equals(to))throw new Exception("Akun transfer tidak valid.");}if(o.has("meal")&&!FinanceLogic.validMeal(o.getString("meal")))throw new Exception("Jenis makan tidak valid.");}
+        JSONArray s=d.getJSONArray("sleep");ids.clear();for(int i=0;i<s.length();i++){JSONObject o=s.getJSONObject(i);if(!ids.add(o.getString("id")))throw new Exception("ID duplikat.");long n=Logic.duration(o.getString("start"),o.getString("end"));if(n<=0||n>1440)throw new Exception("Durasi tidur tidak valid.");o.getString("type");o.getString("note");}
+        JSONObject done=d.getJSONObject("dayDone");java.util.Iterator<String> keys=done.keys();while(keys.hasNext()){String day=keys.next();LocalDate.parse(day);done.getJSONObject(day);}
+        JSONObject j=d.getJSONObject("journal");keys=j.keys();while(keys.hasNext()){String day=keys.next();LocalDate.parse(day);j.getString(day);}
+    }
+}

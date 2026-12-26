@@ -25,10 +25,11 @@ jobs:
         run: |
           mkdir -p /tmp/lifeos-tests
           curl --fail --silent --show-error --location https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o /tmp/lifeos-tests/json.jar
-          javac -cp /tmp/lifeos-tests/json.jar -d /tmp/lifeos-tests app/src/main/java/id/alexander/lifeos/Logic.java app/src/main/java/id/alexander/lifeos/FinanceLogic.java app/src/main/java/id/alexander/lifeos/UpdateLogic.java tests/LogicTest.java tests/FinanceTest.java tests/UpdateTest.java
+          javac -cp /tmp/lifeos-tests/json.jar -d /tmp/lifeos-tests app/src/main/java/id/alexander/lifeos/Logic.java app/src/main/java/id/alexander/lifeos/FinanceLogic.java app/src/main/java/id/alexander/lifeos/UpdateLogic.java app/src/main/java/id/alexander/lifeos/BackupLogic.java tests/LogicTest.java tests/FinanceTest.java tests/UpdateTest.java tests/BackupTest.java
           java -cp /tmp/lifeos-tests:/tmp/lifeos-tests/json.jar id.alexander.lifeos.LogicTest
           java -cp /tmp/lifeos-tests:/tmp/lifeos-tests/json.jar id.alexander.lifeos.FinanceTest
           java -cp /tmp/lifeos-tests:/tmp/lifeos-tests/json.jar id.alexander.lifeos.UpdateTest
+          java -cp /tmp/lifeos-tests:/tmp/lifeos-tests/json.jar id.alexander.lifeos.BackupTest
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4

@@ -73,14 +73,14 @@ final class UpdateClient {
             }
             if(status==200)return h;
             h.disconnect();
-            if(status==404)throw new Exception("Repo/rilis belum tersedia, atau repo private belum diberi token yang sesuai.");
-            if(status==401||status==403)throw new Exception("Akses GitHub ditolak atau batas permintaan tercapai. Periksa token dan izin baca.");
+            if(status==404)throw new Exception("Repo atau rilis publik belum tersedia.");
+            if(status==401||status==403)throw new Exception("Akses GitHub ditolak atau batas permintaan tercapai. Coba lagi nanti.");
             throw new Exception("GitHub mengembalikan status "+status+".");
         }
         throw new Exception("Terlalu banyak redirect unduhan.");
     }
     static UpdateLogic.Release check(Context c)throws Exception{
-        HttpURLConnection h=request(UpdateLogic.API+"/releases/latest",token(c),"application/vnd.github+json");
+        HttpURLConnection h=request(UpdateLogic.API+"/releases/latest","","application/vnd.github+json");
         try(InputStream in=h.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] buf=new byte[8192];int n;long total=0;
             while((n=in.read(buf))!=-1){total+=n;if(total>MAX_METADATA)throw new Exception("Metadata terlalu besar.");out.write(buf,0,n);}
@@ -103,7 +103,7 @@ final class UpdateClient {
     static void download(Context c,UpdateLogic.Release release,Progress progress)throws Exception{
         synchronized(DOWNLOAD_LOCK){
             File partial=new File(c.getCacheDir(),"update-partial.apk");partial.delete();
-            HttpURLConnection h=request(release.assetUrl(),token(c),"application/octet-stream");
+            HttpURLConnection h=request("https://github.com/"+UpdateLogic.REPO+"/releases/download/v"+release.version+"/Bagus-Life-OS-v"+release.version+".apk","","application/octet-stream");
             try{
                 if(h.getContentType()!=null&&h.getContentType().contains("json"))throw new Exception("Server tidak mengirim file APK. Periksa izin rilis.");
                 MessageDigest md=MessageDigest.getInstance("SHA-256");long total=0;int prev=-1;
