@@ -63,7 +63,7 @@ final class FinanceInbox {
         PendingIntent pi=PendingIntent.getActivity(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         long a=d.optLong("amount");String text=(a>0?Logic.money(a)+" • ":"")+"Buka untuk cek dan catat";
         Notification publicNotice=new Notification.Builder(c,CHANNEL).setSmallIcon(R.drawable.ic_notice).setContentTitle("Bagus Life OS").setContentText("Ada usulan transaksi").build();
-        Notification n=new Notification.Builder(c,CHANNEL).setPublicVersion(publicNotice).setSmallIcon(R.drawable.ic_notice).setContentTitle("Usulan transaksi · "+d.optString("source")).setContentText(text).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pi).addAction(new Notification.Action.Builder(null,"Tinjau",pi).build()).build();
+        Notification n=new Notification.Builder(c,CHANNEL).setLocalOnly(true).setPublicVersion(publicNotice).setSmallIcon(R.drawable.ic_notice).setContentTitle("Usulan transaksi · "+d.optString("source")).setContentText(text).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pi).addAction(new Notification.Action.Builder(null,"Tinjau",pi).build()).build();
         c.getSystemService(NotificationManager.class).notify("finance:"+id,3,n);
     }
 }

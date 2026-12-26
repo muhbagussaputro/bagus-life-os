@@ -1,6 +1,30 @@
-# Bagus Life OS — v1.4.0
+# Bagus Life OS — v1.5.0
 
 Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet untuk pembaruan GitHub dan katalog inspirasi.
+
+## Tampilan dan pengingat di versi 1.5.0
+
+Pasang Bagus-Life-OS-v1.5.0.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 7, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
+
+- Beranda menampilkan inspirasi, progres hari ini dan rutinitas paling awal yang belum selesai. Ketuk tanda centang untuk menyelesaikannya. Buka Rutin untuk membatalkan centang atau menyaring tugas yang tersisa.
+- Ketuk Belanja, Jurnal, Tidur atau Tren untuk mencatat dan mengevaluasi hari. Ketuk batang grafik mingguan untuk membuka daftar pada tanggal itu.
+- Tata letak beranda memakai dua kolom untuk kartu utama pada jendela lebar dengan ukuran teks standar. Navigasi menyesuaikan ukuran layar dan skala huruf. Pengaturan bisa dibuka satu bagian demi satu bagian.
+- Pengingat rutin memiliki aksi Selesai dan Tunda 10 menit. Penundaan hanya berlaku pada hari yang sama dan tidak mengubah jadwal rutin. Penghemat baterai atau izin alarm dapat memengaruhi waktu kirim. Menjadwalkan ulang semua alarm atau menyalakan ulang HP dapat membatalkan penundaan sementara.
+
+### Smartwatch opsional
+
+1. Pasangkan jam ke HP melalui aplikasi pendamping merek jam. Izinkan notifikasi Bagus Life OS di Android dan di aplikasi pendamping jam.
+2. Buka ikon jam di bagian atas atau Atur → Smartwatch. Periksa izin notifikasi di HP, lalu pilih Uji notifikasi ke jam. Cek sendiri apakah notifikasi muncul di jam. Uji akan hilang dalam dua menit.
+3. Untuk pengingat terjadwal, aktifkan rutinitas tertentu atau buka Atur → Pengingat rutin. Pengingat makan punya pengaturan terpisah. Jika jam hanya menerima ketika layar HP terkunci, coba pengingat rutin terjadwal sambil mengunci layar HP.
+
+Pengiriman menggunakan penerusan notifikasi sistem, termasuk pada Wear OS yang telah dipasangkan. Jam tertentu hanya menampilkan teks. Aksi Catat di HP membuka formulir di HP. Aplikasi tidak mendeteksi status sambungan jam, tidak membutuhkan izin Bluetooth khusus, dan tidak berjalan mandiri di jam. Judul rutinitas bisa terlihat di perangkat yang dipasangkan. Usulan transaksi ditandai khusus HP melalui setLocalOnly(true). Aplikasi pendamping pihak ketiga dengan izin membaca notifikasi dapat memiliki perilaku berbeda.
+
+### Pemeriksaan manual perangkat
+
+- Buka kelima tab di layar sempit, lanskap, tablet, dan huruf besar. Periksa navigasi, pengguliran, nominal panjang dan fokus formulir.
+- Tandai rutinitas dari HP dan dari jam yang mendukung aksi. Periksa bahwa centang hanya tersimpan sekali, termasuk saat halaman sedang terbuka.
+- Tunda satu rutinitas, lalu selesaikan di HP. Pastikan tidak ada pemberitahuan kedua. Periksa jadwal esok hari.
+- Matikan izin notifikasi dan periksa petunjuk di Atur → Smartwatch. Uji lagi setelah izin diaktifkan.
 
 ## Mulai memakai APK
 

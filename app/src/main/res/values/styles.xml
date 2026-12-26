@@ -4,11 +4,11 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:statusBarColor">#101A23</item>
-        <item name="android:navigationBarColor">#101A23</item>
-        <item name="android:windowBackground">#101A23</item>
-        <item name="android:colorAccent">#71DFC1</item>
-        <item name="android:colorControlActivated">#71DFC1</item>
+        <item name="android:statusBarColor">#0C121D</item>
+        <item name="android:navigationBarColor">#0C121D</item>
+        <item name="android:windowBackground">#0C121D</item>
+        <item name="android:colorAccent">#82E6C8</item>
+        <item name="android:colorControlActivated">#82E6C8</item>
         <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
 </resources>

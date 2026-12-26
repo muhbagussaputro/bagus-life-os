@@ -22,6 +22,24 @@ public class LogicTest {
         check(Logic.nextAlarm(h("05:00","0000000"),monday)==null,"no active days");
         check(Logic.active(h("10:00","0000001"),LocalDate.of(2027,1,10)),"weekly Sunday task");
         check(Logic.money(1234567).equals("Rp1.234.567"),"Indonesian money notation");
+        JSONObject a=h("10:00","1111111").put("id","a").put("notify",true);
+        JSONObject b=h("08:00","1111100").put("id","b").put("notify",false);
+        JSONArray tasks=new JSONArray().put(a).put(b);
+        LocalDate day=monday.toLocalDate();
+        check(Logic.firstPending(tasks,null,day)==b,"focus sorted by time including silent habits");
+        check(Logic.firstPending(tasks,new JSONObject().put("b",true),day)==a,"skip checked");
+        check(Logic.firstPending(tasks,new JSONObject().put("b",true).put("a",true),day)==null,"all done");
+        check(Logic.firstPending(tasks,null,day.plusDays(6))==a,"weekend");
+        check(Logic.firstPending(new JSONArray(),null,day)==null,"empty focus");
+        check(Logic.validReminder(a,day.toString(),day,false),"allow action");
+        check(!Logic.validReminder(a,day.toString(),day,true),"ignore repeated completion");
+        check(!Logic.validReminder(null,day.toString(),day,false),"deleted habit");
+        check(!Logic.validReminder(b,day.toString(),day,false),"muted habit");
+        check(!Logic.validReminder(a,day.toString(),day.plusDays(1),false),"expired action");
+        check(!Logic.validReminder(b.put("notify",true),day.plusDays(6).toString(),day.plusDays(6),false),"inactive day");
+        check(Logic.snoozeUntil(monday).equals(monday.plusMinutes(10)),"ten minute snooze");
+        check(Logic.snoozeUntil(monday.withHour(23).withMinute(49)).toLocalTime().equals(LocalTime.of(23,59)),"late snooze");
+        check(Logic.snoozeUntil(monday.withHour(23).withMinute(50))==null,"no rollover");
         System.out.println("TOTAL "+count+" passed");
     }
 }

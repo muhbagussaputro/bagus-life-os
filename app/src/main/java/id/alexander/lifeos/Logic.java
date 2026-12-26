@@ -15,6 +15,23 @@ public final class Logic {
         int i=day.getDayOfWeek().getValue()-1;
         return days.length()==7 && days.charAt(i)=='1';
     }
+    static JSONObject firstPending(JSONArray habits,JSONObject checked,LocalDate day){
+        JSONObject first=null;
+        for(int i=0;i<habits.length();i++){
+            JSONObject h=habits.optJSONObject(i);
+            if(h==null||!active(h,day)||(checked!=null&&checked.optBoolean(h.optString("id"))))continue;
+            if(first==null||h.optString("time").compareTo(first.optString("time"))<0)first=h;
+        }
+        return first;
+    }
+    static boolean validReminder(JSONObject habit,String day,LocalDate today,boolean done){
+        return habit!=null && habit.optBoolean("notify") && !done
+            && today.toString().equals(day) && active(habit,today);
+    }
+    static ZonedDateTime snoozeUntil(ZonedDateTime now){
+        ZonedDateTime later=now.plusMinutes(10);
+        return later.toLocalDate().equals(now.toLocalDate())?later:null;
+    }
     public static ZonedDateTime nextAlarm(JSONObject h, ZonedDateTime now){
         LocalTime time=LocalTime.parse(h.optString("time","07:00"),CLOCK);
         for(int i=0;i<8;i++){
