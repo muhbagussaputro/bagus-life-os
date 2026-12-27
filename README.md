@@ -1,6 +1,14 @@
-# Bagus Life OS — v1.6.0
+# Bagus Life OS — v1.7.0
 
 Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet untuk pembaruan GitHub dan katalog inspirasi.
+
+## Tidur dan transfer di versi 1.7.0
+
+- Ketuk **Tidur** di Beranda. Pilih tidur malam atau siang, lalu **Tidur sekarang**, **5 menit lagi**, atau **Pilih jam tidur**. Jika jam pilihan sudah lewat, aplikasi menawarkan besok. Jam mengikuti perangkat hingga menit. Ini pencatatan waktu, tanpa alarm dan tanpa sensor.
+- Beranda dan Catatan menampilkan sesi yang terjadwal atau sedang berlangsung, termasuk setelah aplikasi ditutup. Buka sesi untuk mengubah jadwal, membatalkan, atau menekan **Bangun sekarang**. Jika lupa, sesuaikan waktu tidur dan bangun. Durasi 1 menit sampai 24 jam masuk riwayat setelah dikonfirmasi. Sesi yang belum selesai ikut dalam cadangan v1.7.0.
+- Saat tidak ada notifikasi, cek riwayat transaksi di aplikasi sumber. Gunakan **Bagikan → Bagus Life OS** untuk satu bukti teks atau gambar. Alternatifnya, pilih **Uang → Transfer**, tempel teks bukti atau biarkan kosong dan tekan Lanjut. Teks dengan satu nominal rupiah yang jelas bisa mengisi jumlah. Periksa kembali tanggal dan nominal. Gambar (hingga 8 MB) hanya untuk dilihat saat mengisi. Aplikasi tidak menyimpan teks bukti asli atau gambar ke riwayat.
+- Pilih **Masuk** untuk penerimaan dari orang lain, **Keluar** untuk kiriman ke orang lain, **Pindah** untuk transfer antardompet sendiri. Cek dompet dan simpan. Nominal sejenis di tanggal yang sama memerlukan konfirmasi tambahan. Bukti yang dibagikan tidak memverifikasi pembayaran dan tidak mengakses rekening.
+- Di **Atur → Deteksi notifikasi transaksi → Pilih aplikasi**, ketuk roda gigi di baris sumber untuk memeriksa setelan notifikasi Android. Deteksi otomatis memerlukan notifikasi transaksi yang bisa dibaca.
 
 ## Catat uang dan daftar pribadi di versi 1.6.0
 
@@ -39,7 +47,7 @@ Deteksi mengandalkan teks notifikasi yang diterima di HP. Format tak dikenal, no
 
 ## Tampilan dan pengingat
 
-Pasang Bagus-Life-OS-v1.6.0.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 10, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
+Pasang Bagus-Life-OS-v1.7.0.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 11, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
 
 - Beranda menampilkan inspirasi, progres hari ini dan rutinitas paling awal yang belum selesai. Ketuk tanda centang untuk menyelesaikannya. Buka Rutin untuk membatalkan centang atau menyaring tugas yang tersisa.
 - Ketuk Belanja, Jurnal, Tidur atau Tren untuk mencatat dan mengevaluasi hari. Ketuk batang grafik mingguan untuk membuka daftar pada tanggal itu.

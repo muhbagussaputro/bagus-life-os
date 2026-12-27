@@ -288,6 +288,31 @@ public final class FinanceLogic {
                 (Catalog.custom("account",defaultAccount)&&Arrays.asList("ShopeePay","DANA","GoPay","OVO","LinkAja").contains(provider)))){destination=defaultAccount;inferred=UNKNOWN;}
         return json("parser",2,"type",type,"amount",n,"account",inferred,"dest",destination,"category",categoryFrom(s),"meal",mealFrom(s),"note",note,"date",day,"source",provider,"channel",has(s,"\\bqris\\b")?"QRIS":"Notifikasi");
     }
+    // One user-supplied receipt, possibly multiline. Never put the raw text, a
+    // reference number, or the recipient's name in the ledger. Require direction.
+    static JSONObject receipt(String raw,LocalDate today){
+        if(raw==null||raw.length()>4000)return null;
+        String s=normalize(raw);
+        if(s.isEmpty()||rejected(s)||has(s,"\\b(tertunda|dijadwalkan|diproses|belum|akan|dibatalkan|menanti|reversal|permohonan)\\b"))return null;
+        if(has(s,"(?:[.,][0-9]+){16}"))return null;
+        List<Long> values=currencyAmounts(s);
+        long n=singleAmount(values);
+        // A single amount pasted without text is fine. Do not infer a payment
+        // from bare digits in a receipt (e.g. a phone, account or reference).
+        if(values.isEmpty()&&s.matches("[0-9]{1,3}(?:[.]\\d{3})+|[0-9]{1,9}"))n=parseNominal(s);
+        if(values.isEmpty()&&n==0&&!has(s,"\\b(transfer|transaksi|kirim uang|pembayaran|qris|top[ -]?up|diterima|berhasil)\\b"))return null;
+        LocalDate date=today;
+        try{
+            Matcher iso=ISO.matcher(s),dmy=DMY.matcher(s);
+            if(iso.find())date=LocalDate.parse(iso.group(1));
+            else if(dmy.find())date=LocalDate.of(Integer.parseInt(dmy.group(3)),Integer.parseInt(dmy.group(2)),Integer.parseInt(dmy.group(1)));
+            else if(has(s,"\\bkemarin\\b"))date=today.minusDays(1);
+            if(date.isAfter(today))return null;
+        }catch(DateTimeException ex){return null;}
+        String method=has(s,"\\bqris\\b")?"QRIS":has(s,"\\b(bi.fast|transfer bank|bank transfer)\\b")?"Transfer bank":"Manual";
+        return json("parser",2,"source","Bukti transaksi","type","review","amount",n,"date",date.toString(),
+            "account",UNKNOWN,"dest",UNKNOWN,"channel",method,"category","Umum","note","");
+    }
     static JSONObject importLine(String line,LocalDate today){
         if(line==null||line.trim().isEmpty()||secretOrUnsafe(line))return null;
         String s=line.trim();if(s.length()>500)return null;String day=today.toString();

@@ -45,6 +45,67 @@ public final class Logic {
     public static long duration(String start,String end){
         return Duration.between(LocalDateTime.parse(start,STAMP),LocalDateTime.parse(end,STAMP)).toMinutes();
     }
+    // A scheduled session is just a local start time. No service needs to run overnight.
+    static final String SESSION="sleepSession";
+    static final String[] SLEEP_TYPES={"Tidur malam","Tidur siang"};
+    static LocalDateTime minute(LocalDateTime t){return t.withSecond(0).withNano(0);}
+    static LocalDateTime nextSleep(LocalDateTime now,LocalTime at){
+        LocalDateTime proposed=minute(now.toLocalDate().atTime(at));
+        return proposed.isBefore(minute(now))?proposed.plusDays(1):proposed;
+    }
+    static LocalDateTime sleepStart(JSONObject session){
+        return LocalDateTime.parse(session.optString("start"),STAMP);
+    }
+    static void checkSession(JSONObject session,JSONArray history)throws Exception{
+        String start=session.getString("start"),type=session.getString("type");
+        if(session.getString("id").trim().isEmpty()||!sleepStart(session).format(STAMP).equals(start)
+            ||!(type.equals(SLEEP_TYPES[0])||type.equals(SLEEP_TYPES[1])))
+            throw new Exception("Sesi tidur tidak valid.");
+        for(int i=0;i<history.length();i++){
+            JSONObject other=history.getJSONObject(i);
+            if(other.getString("id").equals(session.getString("id"))||other.getString("end").compareTo(start)>0)
+                throw new Exception("Jam mulai bertabrakan dengan riwayat tidur.");
+        }
+    }
+    static void requireSession(JSONObject data,String expected)throws Exception{
+        JSONObject previous=data.optJSONObject(SESSION);
+        if(expected==null?previous!=null:previous==null||!expected.equals(previous.optString("id")))
+            throw new Exception("Sesi sudah berubah. Buka kembali menu Tidur.");
+    }
+    static void planSleep(JSONObject data,String previous,String id,LocalDateTime start,String type)throws Exception{
+        requireSession(data,previous);
+        JSONObject session=new JSONObject().put("start",start.format(STAMP)).put("type",type).put("id",id);
+        checkSession(session,data.getJSONArray("sleep"));
+        data.put(SESSION,session);
+    }
+    // Replace the history only once validation succeeds. Ending a session and
+    // appending its record are persisted in the same ledger commit.
+    static void saveSleep(JSONObject data,JSONObject row,boolean editing,String finishing,LocalDateTime now)throws Exception{
+        String start=row.getString("start"),end=row.getString("end");
+        long n=duration(start,end);
+        if(n<=0)throw new Exception("Jam bangun harus setelah jam mulai. Durasi minimal 1 menit.");
+        if(n>1440)throw new Exception("Lebih dari 24 jam. Sesuaikan waktu tidur dan bangun.");
+        if(LocalDateTime.parse(end,STAMP).isAfter(now))throw new Exception("Waktu bangun belum terjadi.");
+        if(finishing!=null)requireSession(data,finishing);
+        JSONObject session=data.optJSONObject(SESSION);
+        if(finishing==null&&session!=null&&end.compareTo(session.getString("start"))>0)
+            throw new Exception("Ada sesi tidur yang belum selesai.");
+        JSONArray history=data.getJSONArray("sleep"),out=new JSONArray();
+        boolean found=false;
+        for(int i=0;i<history.length();i++){
+            JSONObject other=history.getJSONObject(i);
+            if(row.getString("id").equals(other.getString("id"))){
+                if(!editing)throw new Exception("Sesi sudah tercatat.");
+                found=true;continue;
+            }
+            if(start.compareTo(other.getString("end"))<0&&end.compareTo(other.getString("start"))>0)
+                throw new Exception("Sesi bertabrakan dengan riwayat tidur.");
+            out.put(other);
+        }
+        if(editing&&!found)throw new Exception("Sesi sudah dihapus.");
+        data.put("sleep",out.put(row));
+        if(finishing!=null)data.remove(SESSION);
+    }
     public static long[] totals(long opening,JSONArray tx,String day){
         long available=opening, fund=0, in=0, out=0;
         for(int i=0;i<tx.length();i++){

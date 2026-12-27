@@ -8,6 +8,21 @@ public class FinanceTest {
     static final LocalDate DAY=LocalDate.of(2026,12,26);static final String DATE=DAY.toString();
     static JSONObject notif(String label,String account,String title,String msg){return FinanceLogic.notification(label,account,title,msg,DATE);}
     public static void main(String[] args)throws Exception{
+        {
+        JSONObject receipt=FinanceLogic.receipt("ShopeePay\nTransfer Berhasil\n25/12/2026\nNominal Rp25.000\nBiaya admin Rp1.000\nSaldo akhir Rp500.000\nNo referensi 1234567890",DAY);
+        check(receipt.getLong("amount")==25000,"multiline transfer ignores fees, balance and reference");
+        check(receipt.getString("type").equals("review")&&receipt.getString("account").equals(FinanceLogic.UNKNOWN),"no inferred ownership or direction");
+        check(receipt.getString("date").equals("2026-12-25"),"receipt date");
+        check(!receipt.toString().contains("1234567890")&&receipt.getString("note").isEmpty(),"no raw receipt persisted");
+        check(FinanceLogic.receipt("Transfer Rp25.000 total Rp26.000",DAY).getLong("amount")==0,"ambiguous total requires input");
+        check(FinanceLogic.receipt("Transfer berhasil No rek 100000000123",DAY).getLong("amount")==0,"account is not amount");
+        check(FinanceLogic.receipt("Transfer berhasil Rp45.000\nNominal Rp45.000",DAY).getLong("amount")==45000,"repeated nominal");
+        check(FinanceLogic.receipt("25000",DAY).getLong("amount")==25000,"manual nominal");
+        check(FinanceLogic.receipt("Pembayaran QRIS IDR 1,250.00",DAY).getString("channel").equals("QRIS"),"QRIS method");
+        check(FinanceLogic.receipt("Transfer bank Rp1.000,00",DAY).getString("channel").equals("Transfer bank"),"bank transfer method");
+        for(String raw:new String[]{"Transfer gagal Rp1.000","OTP transfer Rp500","Pending Rp2.000","Transfer dijadwalkan Rp2.000","27/12/2026 Rp10.000","2026-02-30 Rp2.000","PIN 0000","detail pembayaran belum tersedia","", "081234567890"})
+            check(FinanceLogic.receipt(raw,DAY)==null,"unsafe, failed or invalid receipt");
+        }
         check(FinanceLogic.parseNominal("Rp25.000,00")==25000,"IDR grouping and cents");
         check(FinanceLogic.parseNominal("IDR1,250.00")==1250,"US formatted IDR");
         check(FinanceLogic.parseNominal("12,5rb")==12500,"decimal shorthand");

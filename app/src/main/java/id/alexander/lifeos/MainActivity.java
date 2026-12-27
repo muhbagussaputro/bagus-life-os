@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();if(ready){store.reload();render();handleLaunch();}}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);resetScroll=true;tab=Math.max(0,Math.min(4,i.getIntExtra("tab",0)));habitDay=LocalDate.now();store.reload();render();handleLaunch();}
-    void handleLaunch(){Intent i=getIntent();if(i.getBooleanExtra("updateCheck",false)){i.removeExtra("updateCheck");openSettings("Pembaruan aplikasi");checkUpdate(true);return;}String draft=i.getStringExtra("draftId");int slot=i.getIntExtra("mealSlot",-1);i.removeExtra("draftId");i.removeExtra("mealSlot");if(draft!=null){JSONObject d=FinanceInbox.draft(this,draft);if(d!=null){tab=2;render();reviewDraft(d);}}else if(slot>=0&&slot<2){tab=2;render();mealEntry(slot);}}
+    void handleLaunch(){Intent i=getIntent();if(Intent.ACTION_SEND.equals(i.getAction())){receiveReceipt(i);return;}if(i.getBooleanExtra("updateCheck",false)){i.removeExtra("updateCheck");openSettings("Pembaruan aplikasi");checkUpdate(true);return;}String draft=i.getStringExtra("draftId");int slot=i.getIntExtra("mealSlot",-1);i.removeExtra("draftId");i.removeExtra("mealSlot");if(draft!=null){JSONObject d=FinanceInbox.draft(this,draft);if(d!=null){tab=2;render();reviewDraft(d);}}else if(slot>=0&&slot<2){tab=2;render();mealEntry(slot);}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("tab",tab);b.putBoolean("pending",onlyPending);b.putInt("y",scrollPage==null?0:scrollPage.getScrollY());
         b.putString("panel",expanded);b.putString("habit",habitDay.toString());b.putString("journal",journalDay.toString());}
     int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+0.5f);}
@@ -238,6 +238,7 @@ public class MainActivity extends Activity {
         }));add(c,task);
     }
     void home(){
+        sessionCard();
         LocalDate d=LocalDate.now();
         if(wide()){
             LinearLayout group=row(),left=vertical(),right=vertical();group.setGravity(Gravity.TOP);
@@ -255,11 +256,11 @@ public class MainActivity extends Activity {
             c=card(content);add(c,txt("Jadikan rutinitas otomatis",16,WHITE,true));notice(c,"Aktifkan pengingat dan izinkan notifikasi dari HP.");button(c,"Siapkan pengingat",true,()->openSettings("Pengingat rutin"));
         }
         long[] t=Logic.totals(store.data.optLong("opening"),store.arr("transactions"),Logic.today());
-        c=card(content);add(c,txt("Saldo uang tersedia",13,MUTED,true));add(c,txt(Logic.money(t[0]),29,t[0]>=0?MINT:RED,true));gap(c,10);a=row();metric(a,"Masuk hari ini",Logic.money(t[2]),MINT);hgap(a,8);metric(a,"Keluar hari ini",Logic.money(t[3]),RED);add(c,a);gap(c,10);button(c,"+ Masuk",false,()->txDialog(null,0));button(c,"+ Keluar",true,()->txDialog(null,1));
+        c=card(content);add(c,txt("Saldo uang tersedia",13,MUTED,true));add(c,txt(Logic.money(t[0]),29,t[0]>=0?MINT:RED,true));gap(c,10);a=row();metric(a,"Masuk hari ini",Logic.money(t[2]),MINT);hgap(a,8);metric(a,"Keluar hari ini",Logic.money(t[3]),RED);add(c,a);gap(c,10);button(c,"+ Masuk",false,()->txDialog(null,0));button(c,"+ Keluar",true,()->txDialog(null,1));button(c,"Transfer",false,this::transferEntry);
         int pending=FinanceInbox.drafts(this).length();if(pending>0){c=card(content);add(c,txt(pending+" transaksi menunggu konfirmasi",16,MINT,true));button(c,"Tinjau usulan",true,this::inboxDialog);}
         mealCard(content);
         c=card(content);add(c,txt("Dana pernikahan",14,MUTED,true));add(c,txt(Logic.money(t[1]),24,WHITE,true));long target=store.data.optLong("weddingTarget");if(target>0){add(c,txt("Target "+Logic.money(target)+" · "+store.data.optString("weddingDate"),12,MUTED,false));progress(c,(int)Math.max(0,Math.min(100,100.0*t[1]/target)));}else notice(c,"Target belum diatur. Tentukan sendiri di Pengaturan.");gap(c,9);JSONObject rr=readiness();int completed=0;for(int j=0;j<READINESS.length;j++)if(rr.optBoolean(""+j))completed++;notice(c,"Kesiapan pribadi "+completed+" / "+READINESS.length+" checklist");button(c,"Atur target",false,this::goalDialog);button(c,"Kesiapan",false,this::readinessDialog);
-        c=card(content);LinearLayout sleep=row();weight(sleep,txt("Ritme tidur",14,MUTED,true));sleep.addView(action("+ Catat",false,()->sleepDialog(null)));add(c,sleep);add(c,txt(store.data.optString("bed")+"  →  "+store.data.optString("wake"),23,WHITE,true));gap(c,6);long minutes=sleepOn(d.toString());notice(c,"Tidur tercatat hari ini: "+formatMinutes(minutes));
+        c=card(content);LinearLayout sleep=row();weight(sleep,txt("Ritme tidur",14,MUTED,true));sleep.addView(action(store.data.has(Logic.SESSION)?"Lihat sesi":"+ Catat",false,()->sleepDialog(null)));add(c,sleep);add(c,txt(store.data.optString("bed")+"  →  "+store.data.optString("wake"),23,WHITE,true));gap(c,6);long minutes=sleepOn(d.toString());notice(c,"Tidur tercatat hari ini: "+formatMinutes(minutes));
         growthCard();section("7 hari terakhir",()->report(7),"Evaluasi");c=card(content);a=row();for(int i=6;i>=0;i--){LocalDate date=d.minusDays(i);int[] q=store.progress(date);LinearLayout col=vertical();col.setGravity(Gravity.CENTER);TextView num=txt(pct(q),11,WHITE,true);num.setGravity(Gravity.CENTER);add(col,num);gap(col,5);LinearLayout track=vertical();track.setGravity(Gravity.BOTTOM);track.setBackground(bg(CARD2,7));LinearLayout.LayoutParams trackP=new LinearLayout.LayoutParams(dp(20),dp(49));View bar=new View(this);bar.setBackground(bg(MINT,6));track.addView(bar,new LinearLayout.LayoutParams(-1,dp(q[1]==0?0:49f*q[0]/q[1])));col.addView(track,trackP);gap(col,5);TextView day=txt(date.format(DateTimeFormatter.ofPattern("EEE",new Locale("id","ID"))),10,MUTED,false);day.setGravity(Gravity.CENTER);add(col,day);
             tappable(col,date.equals(d)?CARD2:CARD,9,dateLabel(date)+", "+pct(q)+". Buka rutinitas",()->{habitDay=date;onlyPending=false;go(1);});
             weight(a,col);}add(c,a);
@@ -338,7 +339,7 @@ public class MainActivity extends Activity {
     void finance(){
         long[] t=Logic.totals(store.data.optLong("opening"),store.arr("transactions"),Logic.today());
         LinearLayout c=card(content);add(c,txt("Saldo tersedia",14,MUTED,true));add(c,txt(Logic.money(t[0]),31,t[0]>=0?MINT:RED,true));notice(c,"Saldo awal + pemasukan − pengeluaran − dana yang ditabung.");
-        LinearLayout a=row();metric(a,"Masuk hari ini",Logic.money(t[2]),MINT);hgap(a,8);metric(a,"Keluar hari ini",Logic.money(t[3]),RED);add(c,a);gap(c,10);button(c,"+ Masuk",false,()->txDialog(null,0));button(c,"+ Keluar",true,()->txDialog(null,1));
+        LinearLayout a=row();metric(a,"Masuk hari ini",Logic.money(t[2]),MINT);hgap(a,8);metric(a,"Keluar hari ini",Logic.money(t[3]),RED);add(c,a);gap(c,10);button(c,"+ Masuk",false,()->txDialog(null,0));button(c,"+ Keluar",true,()->txDialog(null,1));button(c,"Transfer",false,this::transferEntry);
         c=card(content);LinearLayout inbox=row();
         int count=FinanceInbox.drafts(this).length();
         weight(inbox,txt("Usulan transaksi",17,WHITE,true));
@@ -354,6 +355,7 @@ public class MainActivity extends Activity {
         if(count>0)button(c,"Tinjau ("+count+")",true,this::inboxDialog);
         else button(c,"Atur deteksi",false,()->openSettings("Deteksi notifikasi transaksi"));
         button(c,"Tempel catatan",false,this::importDialog);
+        notice(c,"Tanpa notifikasi? Bagikan bukti ke Bagus Life OS atau pilih Transfer di atas.");
         LinearLayout manage=card(content);
         add(manage,txt("Kelola pilihan",16,WHITE,true));
         for(String kind:Catalog.GROUPS)button(manage,groupTitle(kind),false,()->catalogPicker(kind,null));
@@ -615,10 +617,105 @@ public class MainActivity extends Activity {
     void txDialog(JSONObject existing,int initType){transactionForm(existing,null,initType,false);}
     void mealEntry(int slot){JSONObject p=Store.obj("type","expense","amount",0,"category","Makanan","meal",MealReminders.NAMES[slot],"note",MealReminders.NAMES[slot],"date",Logic.today(),"account",FinanceLogic.UNKNOWN,"source","Manual");transactionForm(null,p,1,false);}
     void reviewDraft(JSONObject d){int type=find(TYPE_KEYS,d.optString("type"));if(d.optString("type").equals("review")||d.optInt("parser")<2)type=TYPES.length;transactionForm(null,d,type,true);}
+    void transferEntry(){
+        Sheet sheet=new Sheet("Catat transfer");
+        sheet.dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        notice(sheet.body,"Tidak ada notifikasi? Dari riwayat bank atau dompet, pilih Bagikan → Bagus Life OS. Atau tempel teks satu bukti di sini.");
+        EditText raw=input(sheet.body,"Teks bukti (opsional)","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,true);
+        raw.setHint("Transfer berhasil\nNominal Rp50.000");
+        raw.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4001)});
+        raw.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        notice(sheet.body,"Kosongkan untuk mengisi sendiri. Jangan sertakan PIN atau OTP. Teks asli tidak masuk riwayat.");
+        sheet.submit("Lanjut",()->{
+            if(raw.length()>4000)throw new Exception("Maksimal 4.000 karakter per bukti.");
+            if(text(raw).isEmpty())openReceipt(null,null);
+            else openReceipt(text(raw),null);
+            return true;
+        },null);
+    }
+    void receiveReceipt(Intent intent){
+        setIntent(new Intent(this,MainActivity.class));
+        go(2);
+        try{
+            String mime=intent.getType();
+            if(mime!=null&&mime.startsWith("image/")){
+                Object stream=intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                Uri uri=stream instanceof Uri?(Uri)stream:null;
+                if(uri==null&&intent.getClipData()!=null&&intent.getClipData().getItemCount()==1)
+                    uri=intent.getClipData().getItemAt(0).getUri();
+                if(uri==null||!"content".equals(uri.getScheme())||uri.getAuthority()==null||
+                    uri.getAuthority().startsWith(getPackageName())||
+                    checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),Intent.FLAG_GRANT_READ_URI_PERMISSION)!=PackageManager.PERMISSION_GRANTED)
+                    throw new Exception("Gambar tidak bisa diakses. Bagikan ulang atau catat manual.");
+                openReceipt(null,uri);return;
+            }
+            CharSequence raw=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if(mime==null||!mime.startsWith("text/")||raw==null||raw.length()>4000)
+                throw new Exception("Bagikan teks singkat atau gambar satu bukti.");
+            openReceipt(raw.toString(),null);
+        }catch(Exception e){show(e instanceof RuntimeException?"Bukti tidak terbaca. Gunakan Catat transfer.":e.getMessage());}
+    }
+    void openReceipt(String raw,Uri image)throws Exception{
+        JSONObject draft=raw==null?Store.obj("type","review","amount",0,"date",Logic.today(),"source","Bukti transaksi"):FinanceLogic.receipt(raw,LocalDate.now());
+        if(draft==null)throw new Exception("Teks tidak dikenali, sensitif, atau transaksi belum pasti. Periksa mutasi dan masukkan nominal saja.");
+        if(raw==null&&image==null)Store.put(draft,"source","Transfer manual");
+        transactionForm(null,draft,TYPES.length,false,image);
+    }
+    void previewReceipt(Sheet sheet,Uri image){
+        TextView status=txt("Membuka bukti…",13,MUTED,false);add(sheet.body,status);
+        ImageView preview=new ImageView(this);preview.setAdjustViewBounds(true);
+        preview.setMaxHeight(dp(160));preview.setContentDescription("Bukti transfer, ketuk untuk memperbesar");
+        preview.setOnClickListener(v->{
+            boolean small=preview.getMaxHeight()==dp(160);
+            preview.setMaxHeight(small?dp(1200):dp(160));preview.requestLayout();
+        });
+        add(sheet.body,preview);gap(sheet.body,8);
+        new Thread(()->{
+            try(InputStream input=getContentResolver().openInputStream(image)){
+                if(input==null)throw new IOException();
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buf=new byte[16384];int n;
+                while((n=input.read(buf))!=-1){
+                    if(bytes.size()+n>8*1024*1024)throw new IOException();
+                    bytes.write(buf,0,n);
+                }
+                byte[] data=bytes.toByteArray();
+                android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+                options.inJustDecodeBounds=true;
+                android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,options);
+                int longest=Math.max(options.outWidth,options.outHeight);
+                if(options.outWidth<=0||options.outHeight<=0||longest>16384)throw new IOException();
+                options.inJustDecodeBounds=false;options.inSampleSize=1;
+                while(longest/options.inSampleSize>1600)options.inSampleSize*=2;
+                android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,options);
+                if(bitmap==null)throw new IOException();
+                runOnUiThread(()->{
+                    if(!sheet.dialog.isShowing()||isDestroyed())return;
+                    status.setText("Ketuk gambar untuk memperbesar. Isi nominal sendiri.");
+                    preview.setImageBitmap(bitmap);
+                });
+            }catch(Exception e){
+                runOnUiThread(()->status.setText("Gambar tidak terbaca atau lebih dari 8 MB. Isi sesuai mutasi asli."));
+            }
+        },"receipt-preview").start();
+    }
     void transactionForm(JSONObject existing,JSONObject proposal,int initType,boolean inbox){
+        transactionForm(existing,proposal,initType,inbox,null);
+    }
+    void transactionForm(JSONObject existing,JSONObject proposal,int initType,boolean inbox,Uri image){
+        boolean receipt=proposal!=null&&!inbox&&"review".equals(proposal.optString("type"));
         JSONObject initial=existing!=null?existing:proposal;
-        Sheet sheet=new Sheet(existing!=null?"Edit transaksi":inbox?"Tinjau transaksi":"Catat uang");
+        Sheet sheet=new Sheet(receipt?"Catat transfer":existing!=null?"Edit transaksi":inbox?"Tinjau transaksi":"Catat uang");
         LinearLayout f=sheet.body;
+        if(receipt){
+            if(image!=null){
+                sheet.dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                previewReceipt(sheet,image);
+            }
+            notice(f,"Dari orang lain → Masuk. Ke orang lain → Keluar. Antar dompet sendiri → Pindah.");
+            notice(f,"Cek nominal dan tanggal di mutasi asli sebelum menyimpan.");
+            if(proposal.has("parser")&&proposal.optLong("amount")==0)
+                notice(f,"Nominal belum pasti. Masukkan nilai transfer tanpa biaya admin.");
+        }
         if(inbox){notice(f,"Usulan dari "+initial.optString("source","Notifikasi")+" · Periksa nominal, jenis, sumber uang dan kategori sebelum menyimpan.");if("review".equals(initial.optString("type")))notice(f,"Jenis transaksi belum bisa dideteksi. Pilih sendiri.");if(initial.optLong("amount")==0)notice(f,"Nominal belum pasti. Masukkan jumlah yang sesuai.");}
         if(inbox&&"Transfer ShopeePay".equals(initial.optString("note")))
             notice(f,"Dari orang lain? Pilih Pemasukan. Untuk belanja atau kirim ke orang lain, pilih Pengeluaran. Antar akun milikmu sendiri, pilih Pindah saldo dan periksa sumber serta tujuan.");
@@ -652,10 +749,11 @@ public class MainActivity extends Activity {
             segments.removeAllViews();
             for(int i=0;i<3;i++){
                 final int idx=i;
-                String label=i==0?"Masuk":i==1?"Keluar":pos==4?"Pindah ▾":pos==2?"Tabung ▾":pos==3?"Tarik ▾":"Lainnya ▾";
+                String label=i==0?"Masuk":i==1?"Keluar":receipt?"Pindah":pos==4?"Pindah ▾":pos==2?"Tabung ▾":pos==3?"Tarik ▾":"Lainnya ▾";
                 boolean selected=idx==pos||(idx==2&&pos>=2&&pos<TYPES.length);
                 Button b=action(label,selected,()->{
                     if(idx<2){chosen[0]=idx;account.onChange.run();}
+                    else if(receipt){chosen[0]=4;account.onChange.run();}
                     else new AlertDialog.Builder(this).setTitle("Jenis transaksi")
                         .setItems(new String[]{TYPES[4],TYPES[2],TYPES[3]},(d,k)->{
                             chosen[0]=k==0?4:k==1?2:3;account.onChange.run();
@@ -673,7 +771,7 @@ public class MainActivity extends Activity {
         };
         sync.run();
         CheckBox checked=new CheckBox(this);checked.setText("Saya sudah memastikan ini bukan catatan transaksi yang sama (jika ada nominal serupa).");checked.setTextColor(WHITE);
-        if(inbox){
+        if(inbox||receipt){
             add(f,checked);
             checked.setVisibility(FinanceLogic.possibleDuplicate(store.arr("transactions"),initial)?View.VISIBLE:View.GONE);
         }
@@ -700,8 +798,10 @@ public class MainActivity extends Activity {
                 (existing==null||!to.equals(existing.optString("dest"))))))throw new Exception("Pilih dompet tujuan aktif.");
             JSONArray tx=store.arr("transactions");if(inbox){for(int i=0;i<tx.length();i++){JSONObject t=tx.optJSONObject(i);if(!origin.isEmpty()&&origin.equals(t.optString("originId"))){FinanceInbox.remove(this,origin);show("Usulan sudah pernah dicatat.");return true;}}
                 if(FinanceInbox.draft(this,origin)==null)throw new Exception("Usulan sudah tidak tersedia.");
+            }
+            if(inbox||receipt){
                 if(FinanceLogic.possibleDuplicate(tx,next)&&!checked.isChecked()){
-                    checked.setVisibility(View.VISIBLE);checked.requestFocus();
+                    checked.setVisibility(View.VISIBLE);checked.requestFocus();sheet.scroll.post(()->sheet.scroll.fullScroll(View.FOCUS_DOWN));
                     throw new Exception("Ada nominal sejenis pada tanggal yang sama. Cek riwayat, lalu centang konfirmasi bila berbeda.");
                 }
             }
@@ -776,9 +876,10 @@ public class MainActivity extends Activity {
     String formatMinutes(long n){if(n==0)return "0 jam";return (n/60)+" jam "+(n%60)+" menit";}
     long sleepOn(String day){long total=0;JSONArray a=store.arr("sleep");for(int i=0;i<a.length();i++){JSONObject s=a.optJSONObject(i);if(s.optString("end").startsWith(day))total+=Logic.duration(s.optString("start"),s.optString("end"));}return total;}
     void notes(){
+        sessionCard();
         LinearLayout tools=row();weight(tools,action("Tulis jurnal",true,()->{journalDay=LocalDate.now();journalDialog();}));
         hgap(tools,8);weight(tools,action("Cari di arsip",false,this::journalHistory));add(content,tools);gap(content,14);
-        LinearLayout c=card(content);add(c,txt("Tidur tercatat hari ini",15,MUTED,true));add(c,txt(formatMinutes(sleepOn(Logic.today())),25,MINT,true));notice(c,"Termasuk tidur malam yang berakhir hari ini dan tidur siang.");button(c,"+ Catat tidur",true,()->sleepDialog(null));button(c,"Atur target",false,this::sleepGoals);
+        LinearLayout c=card(content);add(c,txt("Tidur tercatat hari ini",15,MUTED,true));add(c,txt(formatMinutes(sleepOn(Logic.today())),25,MINT,true));notice(c,"Termasuk tidur malam yang berakhir hari ini dan tidur siang.");button(c,store.data.has(Logic.SESSION)?"Lihat sesi":"+ Catat tidur",true,()->sleepDialog(null));button(c,"Atur target",false,this::sleepGoals);
         section("Riwayat tidur",null,"");JSONArray a=store.arr("sleep");List<JSONObject> rows=new ArrayList<>();for(int i=0;i<a.length();i++)rows.add(a.optJSONObject(i));rows.sort((x,y)->y.optString("end").compareTo(x.optString("end")));
         c=card(content);if(rows.isEmpty())notice(c,"Belum ada sesi tidur. Catat jam mulai dan bangun.");
         for(int i=0;i<rows.size();i++){JSONObject s=rows.get(i);LinearLayout line=row();LinearLayout d=vertical();add(d,txt(s.optString("type")+" · "+formatMinutes(Logic.duration(s.optString("start"),s.optString("end"))),14,WHITE,true));add(d,txt(s.optString("start")+" → "+s.optString("end"),11,MUTED,false));if(!s.optString("note").isEmpty())notice(d,s.optString("note"));weight(line,d);line.addView(action("Edit",false,()->sleepDialog(s)));add(c,line);if(i<rows.size()-1){gap(c,8);divider(c);gap(c,8);}}
@@ -787,18 +888,171 @@ public class MainActivity extends Activity {
         if(existing.isEmpty())notice(c,"Apa yang berjalan baik hari ini? Apa yang ingin diperbaiki besok?");else add(c,txt(existing,15,WHITE,false));
         gap(c,9);button(c,existing.isEmpty()?"Tulis jurnal":"Edit jurnal",true,()->journalDialog());
     }
+    String sleepStamp(LocalDateTime t){
+        LocalDate day=t.toLocalDate(),today=LocalDate.now();
+        String when=day.equals(today)?"Hari ini":day.equals(today.plusDays(1))?"Besok":
+            day.equals(today.minusDays(1))?"Kemarin":day.format(DateTimeFormatter.ofPattern("d MMM yyyy",new Locale("id","ID")));
+        return when+" · "+t.format(Logic.CLOCK);
+    }
+    // Only the visible time and status need updating. Never rebuild an open form on a tick.
+    void tickSleep(View owner,Runnable refresh){
+        Runnable tick=new Runnable(){
+            public void run(){
+                refresh.run();
+                owner.postDelayed(this,60000-System.currentTimeMillis()%60000+50);
+            }
+        };
+        refresh.run();
+        owner.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View v){tick.run();}
+            public void onViewDetachedFromWindow(View v){v.removeCallbacks(tick);}
+        });
+    }
+    void sessionCard(){
+        JSONObject s=store.map(Logic.SESSION);if(s==null)return;
+        LinearLayout c=card(content),line=row(),copy=vertical();
+        icon(line,LifeVisuals.MOON,0xffbfbaff,25);hgap(line,10);
+        TextView status=txt("",16,WHITE,true),when=txt("",13,MUTED,false);
+        add(copy,status);add(copy,when);weight(line,copy);
+        Button open=action("Buka",true,()->sleepDialog(null));line.addView(open);add(c,line);
+        LocalDateTime start=Logic.sleepStart(s);
+        tickSleep(c,()->{
+            boolean pending=start.isAfter(LocalDateTime.now());
+            status.setText(pending?"Tidur terjadwal":s.optString("type")+" berlangsung");
+            when.setText(sleepStamp(start));open.setText(pending?"Ubah":"Bangun");
+        });
+    }
     void sleepDialog(JSONObject existing){
-        LinearLayout f=dialogBody();String[] types={"Tidur malam","Tidur siang"};Spinner type=spinner(f,"Jenis tidur",types,existing==null?0:find(types,existing.optString("type")));
-        String end=existing==null?Logic.now():existing.optString("end"),start=existing==null?LocalDateTime.now().minusHours(7).format(Logic.STAMP):existing.optString("start");
-        Button sd=calendar(f,"Tanggal mulai",start.substring(0,10)),st=clock(f,"Jam mulai",start.substring(11));
-        Button ed=calendar(f,"Tanggal bangun",end.substring(0,10)),et=clock(f,"Jam bangun",end.substring(11));
-        EditText note=input(f,"Catatan (opsional)",existing==null?"":existing.optString("note"),InputType.TYPE_CLASS_TEXT,false);
-        openDialog(existing==null?"Catat tidur":"Edit tidur",f,"Simpan",()->{
-            String begin=sd.getText()+" "+st.getText(),finish=ed.getText()+" "+et.getText();long min=Logic.duration(begin,finish);if(min<=0||min>1440)throw new Exception("Pastikan durasi tidur lebih dari 0 dan paling lama 24 jam.");
-            LocalDateTime b=LocalDateTime.parse(begin,Logic.STAMP),e=LocalDateTime.parse(finish,Logic.STAMP);if(e.isAfter(LocalDateTime.now().plusMinutes(1)))throw new Exception("Waktu bangun belum terjadi.");
-            JSONArray ss=store.arr("sleep");for(int i=0;i<ss.length();i++){JSONObject other=ss.optJSONObject(i);if(existing!=null&&other.optString("id").equals(existing.optString("id")))continue;LocalDateTime os=LocalDateTime.parse(other.optString("start"),Logic.STAMP),oe=LocalDateTime.parse(other.optString("end"),Logic.STAMP);if(b.isBefore(oe)&&e.isAfter(os))throw new Exception("Sesi tidur tumpang tindih dengan catatan lain.");}
-            JSONObject o=existing==null?Store.obj("id",Store.id()):existing;Store.put(o,"start",begin);Store.put(o,"end",finish);Store.put(o,"type",type.getSelectedItem().toString());Store.put(o,"note",text(note));if(existing==null)ss.put(o);store.save();return true;
-        },existing==null?null:()->store.delete("sleep",existing.optString("id")));
+        if(existing!=null){sleepEditor(existing,null);return;}
+        JSONObject session=store.map(Logic.SESSION);
+        if(session==null)sleepChoices(null);else sleepProgress(session);
+    }
+    void persistSleep()throws Exception{
+        if(!store.save()){store.reload();throw new Exception("Sesi belum tersimpan. Periksa ruang penyimpanan.");}
+    }
+    int[] sleepType(LinearLayout parent,String initial){
+        int[] selected={find(Logic.SLEEP_TYPES,initial)};
+        LinearLayout choices=row();choices.setBackground(bg(CARD2,17));choices.setPadding(dp(3),0,dp(3),0);
+        Button[] items=new Button[2];
+        Runnable paint=()->{
+            for(int i=0;i<2;i++){
+                boolean on=i==selected[0];items[i].setSelected(on);
+                tintAction(items[i],on?0xffc5bdff:CARD2,on?INK:MUTED,on);
+            }
+        };
+        for(int i=0;i<2;i++){
+            final int k=i;
+            items[i]=action(Logic.SLEEP_TYPES[i],false,()->{selected[0]=k;paint.run();});
+            weight(choices,items[i]);
+        }
+        paint.run();add(parent,choices);gap(parent,12);return selected;
+    }
+    TextView sleepOption(LinearLayout parent,int symbol,String title,boolean primary,Runnable tap){
+        LinearLayout r=row();r.setMinimumHeight(dp(60));r.setPadding(dp(14),dp(10),dp(14),dp(10));
+        int ink=primary?INK:WHITE;
+        icon(r,symbol,primary?ink:0xffc5bdff,22);hgap(r,12);
+        weight(r,txt(title,16,ink,true));hgap(r,6);
+        TextView time=txt("",14,primary?ink:MUTED,true);r.addView(time);
+        r.setBackground(LifeVisuals.touch(bg(primary?MINT:CARD,18),primary));
+        r.setFocusable(true);r.setOnClickListener(v->tap.run());add(parent,r);gap(parent,8);return time;
+    }
+    void pickClock(LocalTime t,java.util.function.Consumer<LocalTime> done){
+        new TimePickerDialog(this,(v,h,m)->done.accept(LocalTime.of(h,m)),t.getHour(),t.getMinute(),true).show();
+    }
+    void sleepChoices(JSONObject prior){
+        Sheet sheet=new Sheet(prior==null?"Mulai tidur":"Ubah waktu tidur");
+        int h=LocalTime.now().getHour();
+        int[] kind=sleepType(sheet.body,prior==null?Logic.SLEEP_TYPES[h>=10&&h<18?1:0]:prior.optString("type"));
+        java.util.function.Consumer<LocalDateTime> plan=start->{
+            try{
+                store.reload();
+                Logic.planSleep(store.data,prior==null?null:prior.optString("id"),Store.id(),start,Logic.SLEEP_TYPES[kind[0]]);
+                persistSleep();sheet.dialog.dismiss();resetScroll=true;render();
+                show((start.isAfter(LocalDateTime.now())?"Tidur terjadwal · ":"Mulai tidur · ")+sleepStamp(start));
+            }catch(Exception e){sheet.fail(e);}
+        };
+        TextView now=sleepOption(sheet.body,LifeVisuals.MOON,"Tidur sekarang",true,()->plan.accept(Logic.minute(LocalDateTime.now())));
+        TextView later=sleepOption(sheet.body,LifeVisuals.WATCH,"5 menit lagi",false,()->plan.accept(Logic.minute(LocalDateTime.now()).plusMinutes(5)));
+        tickSleep(sheet.body,()->{
+            LocalDateTime t=LocalDateTime.now();
+            now.setText(t.format(Logic.CLOCK));later.setText(t.plusMinutes(5).format(Logic.CLOCK));
+        });
+        sleepOption(sheet.body,LifeVisuals.EDIT,"Pilih jam tidur",false,()->{
+            LocalTime at=prior==null?LocalTime.now().plusMinutes(15):Logic.sleepStart(prior).toLocalTime();
+            pickClock(at,picked->{
+                LocalDateTime t=Logic.nextSleep(LocalDateTime.now(),picked);
+                if(t.toLocalDate().isAfter(LocalDate.now()))confirm("Jadwalkan besok?",sleepStamp(t),()->plan.accept(t));
+                else plan.accept(t);
+            });
+        }).setText("›");
+        notice(sheet.body,"Saat bangun, ketuk Bangun sekarang untuk menyimpan durasi. Jadwal ini tidak membunyikan alarm.");
+        if(prior==null)add(sheet.body,action("Catat tidur yang sudah selesai",false,()->{sheet.dialog.dismiss();sleepEditor(null,null);}));
+        sheet.showSheet();
+    }
+    void sleepProgress(JSONObject session){
+        LocalDateTime start=Logic.sleepStart(session);
+        Sheet sheet=new Sheet(session.optString("type"));
+        LinearLayout box=tile(sheet.body);gap(box,10);
+        TextView status=txt("",14,MUTED,true),total=txt("",26,MINT,true);
+        add(box,status);add(box,total);gap(box,10);
+        Button wake=action("Bangun sekarang",true,()->{
+            try{
+                JSONObject row=Store.obj("id",session.optString("id"),"start",session.optString("start"),"end",Logic.now(),"type",session.optString("type"),"note","");
+                finishSleep(row,false,session);sheet.dialog.dismiss();render();
+            }catch(Exception e){sheet.fail(e);}
+        });
+        add(sheet.body,wake);
+        Button edit=action("Sesuaikan jam tidur & bangun",false,()->{sheet.dialog.dismiss();sleepEditor(null,session);});
+        add(sheet.body,edit);
+        Button move=action("Ubah jadwal",true,()->{sheet.dialog.dismiss();sleepChoices(session);});
+        add(sheet.body,move);
+        tickSleep(box,()->{
+            long mins=Duration.between(start,Logic.minute(LocalDateTime.now())).toMinutes();
+            boolean pending=mins<0;
+            status.setText(pending?"Mulai "+sleepStamp(start):"Sejak "+sleepStamp(start));
+            total.setText(pending?"Terjadwal":mins>1440?"Periksa jam bangun":mins<60?mins+" menit":formatMinutes(mins));
+            wake.setVisibility(pending||mins>1440?View.GONE:View.VISIBLE);
+            edit.setVisibility(pending?View.GONE:View.VISIBLE);move.setVisibility(pending?View.VISIBLE:View.GONE);
+        });
+        Button cancel=action("Batalkan sesi",false,()->confirm("Batalkan sesi tidur?","Sesi ini tidak akan masuk riwayat.",()->{
+            try{
+                store.reload();Logic.requireSession(store.data,session.optString("id"));store.data.remove(Logic.SESSION);
+                persistSleep();sheet.dialog.dismiss();render();
+            }catch(Exception e){sheet.fail(e);}
+        }));cancel.setTextColor(RED);add(sheet.body,cancel);sheet.showSheet();
+    }
+    void finishSleep(JSONObject row,boolean editing,JSONObject session)throws Exception{
+        store.reload();
+        Logic.saveSleep(store.data,row,editing,session==null?null:session.optString("id"),LocalDateTime.now());
+        persistSleep();show("Tidur tersimpan · "+formatMinutes(Logic.duration(row.optString("start"),row.optString("end"))));
+    }
+    void sleepEditor(JSONObject existing,JSONObject session){
+        JSONObject source=existing!=null?existing:session;
+        Sheet sheet=new Sheet(existing!=null?"Edit tidur":session!=null?"Selesaikan tidur":"Tidur sebelumnya");
+        int[] kind=sleepType(sheet.body,source==null?Logic.SLEEP_TYPES[0]:source.optString("type"));
+        LocalDateTime now=Logic.minute(LocalDateTime.now());
+        LocalDateTime[] times={source==null?now.minusHours(7):Logic.sleepStart(source),
+            existing==null?now:LocalDateTime.parse(existing.optString("end"),Logic.STAMP)};
+        if(session!=null&&times[1].isAfter(times[0].plusDays(1)))notice(sheet.body,"Sesi sudah lebih dari sehari. Pilih tanggal dan jam bangun yang sebenarnya.");
+        TextView duration=txt("",14,MINT,true);Runnable update=()->{
+            long mins=Duration.between(times[0],times[1]).toMinutes();
+            duration.setText(mins<=0||mins>1440?"Periksa tanggal dan jam":"Durasi · "+formatMinutes(mins));
+        };
+        for(int i=0;i<2;i++){
+            int k=i;LinearLayout line=row();
+            line.addView(txt(i==0?"Mulai":"Bangun",14,MUTED,true));hgap(line,6);
+            Button date=action(times[i].toLocalDate().toString(),false,()->{}),time=action(times[i].format(Logic.CLOCK),true,()->{});
+            date.setOnClickListener(v->chooseDay(times[k].toLocalDate(),d->{times[k]=d.atTime(times[k].toLocalTime());date.setText(d.toString());update.run();}));
+            time.setOnClickListener(v->pickClock(times[k].toLocalTime(),t->{times[k]=times[k].toLocalDate().atTime(t);time.setText(t.format(Logic.CLOCK));update.run();}));
+            weight(line,date);line.addView(time);add(sheet.body,line);
+        }
+        update.run();add(sheet.body,duration);gap(sheet.body,12);
+        EditText note=input(sheet.body,"Catatan (opsional)",existing==null?"":existing.optString("note"),InputType.TYPE_CLASS_TEXT,false);
+        sheet.submit("Simpan tidur",()->{
+            JSONObject row=Store.obj("id",source==null?Store.id():source.optString("id"),"start",times[0].format(Logic.STAMP),
+                "end",times[1].format(Logic.STAMP),"type",Logic.SLEEP_TYPES[kind[0]],"note",text(note));
+            finishSleep(row,existing!=null,session);return true;
+        },existing==null?null:()->{store.reload();store.delete("sleep",existing.optString("id"));});
     }
     void inspirationCard(LinearLayout parent){
         String[] q=Inspiration.today(this);if(q==null)return;
@@ -962,7 +1216,7 @@ public class MainActivity extends Activity {
                 else openNotificationSettings();
             });
             button(c,"Akses Android",false,this::openListener);
-            notice(c,"Uji memakai notifikasi contoh dari Life OS. Format dari tiap bank dan dompet digital bisa berbeda.");
+            notice(c,"Uji hanya mengecek koneksi Life OS. Tanpa notifikasi dari sumber, bagikan bukti ke Life OS atau buka Uang → Transfer.");
             String status=PaymentNotificationListener.lastProbe();
             if(!status.isEmpty()){add(c,txt(status,14,WHITE,true));gap(c,8);}
         }
@@ -1086,7 +1340,7 @@ public class MainActivity extends Activity {
     }
     void sourcesDialog(){
         Sheet sheet=new Sheet("Aplikasi terpilih");
-        notice(sheet.body,"Centang aplikasi yang kamu gunakan. Ketuk nama dompet untuk mengganti pilihan awal usulan baru.");
+        notice(sheet.body,"Centang sumber dan pilih dompet. Ketuk roda gigi untuk memeriksa notifikasi transaksi di Android.");
         JSONArray src=FinanceInbox.sources(this);
         List<String> keys=Catalog.ids(store.data,"account",false);
         keys.remove(FinanceLogic.UNKNOWN);keys.add(0,FinanceLogic.UNKNOWN);
@@ -1108,7 +1362,13 @@ public class MainActivity extends Activity {
                 .setItems(labels,(d,index)->{
                     Store.put(source,"account",keys.get(index));wallet.setText(labels[index]+"  ▾");
                 }).show());
-            weight(line,wallet);add(list,line);
+            weight(line,wallet);
+            line.addView(iconButton(LifeVisuals.SETTINGS,"Notifikasi "+app,()->{
+                try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE,source.optString("package")));}
+                catch(Exception ex){show("Buka Setelan HP → Aplikasi → "+app+" → Notifikasi.");}
+            }));
+            add(list,line);
         }
         sheet.submit("Simpan pilihan",()->{FinanceInbox.saveSources(this,src);return true;},null);
     }

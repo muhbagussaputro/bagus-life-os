@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 : "${ECJ_JAR:?Set ECJ_JAR}"
 BUILD="${BUILD_TOOLS_DIR:-$ANDROID_HOME/build-tools/35.0.0}"
 PLATFORM="${ANDROID_JAR:-$ANDROID_HOME/platforms/android-35/android.jar}"
-OUT="${APK_OUT:-$PWD/build/Bagus-Life-OS-v1.6.0.apk}"
+OUT="${APK_OUT:-$PWD/build/Bagus-Life-OS-v1.7.0.apk}"
 mkdir -p build/gen build/classes build/dex
 rm -rf build/classes build/dex; mkdir -p build/classes build/dex
 "$BUILD/aapt2" compile --dir app/src/main/res -o build/res.zip

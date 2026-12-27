@@ -7,7 +7,7 @@ import java.util.*;
 final class BackupLogic {
     static final String FORMAT="bagus-life-os-backup";
     static final int LIMIT=8_000_000;
-    static final String[] CORE={"schema","name","nameMigration","opening","walletOpening","weddingTarget","weddingDate","wake","bed","incomeGoal","dayDone","transactions","sleep","journal","habits","readiness","interests","catalog"};
+    static final String[] CORE={"schema","name","nameMigration","opening","walletOpening","weddingTarget","weddingDate","wake","bed","incomeGoal","dayDone","transactions","sleep",Logic.SESSION,"journal","habits","readiness","interests","catalog"};
     static JSONObject copyFields(JSONObject source,String... keys)throws JSONException{
         JSONObject out=new JSONObject();for(String k:keys)if(source.has(k))out.put(k,source.get(k));return out;
     }
@@ -73,6 +73,7 @@ final class BackupLogic {
             }
             if(o.has("account")&&!FinanceLogic.Catalog.known(d,"account",o.getString("account")))throw new Exception("Sumber uang tidak valid.");if(o.optString("type").equals("transfer")){String from=o.optString("account"),to=o.optString("dest");if(!FinanceLogic.Catalog.known(d,"account",from)||!FinanceLogic.Catalog.known(d,"account",to)||from.equals(to)||FinanceLogic.UNKNOWN.equals(from)||FinanceLogic.UNKNOWN.equals(to))throw new Exception("Akun transfer tidak valid.");}if(o.has("meal")&&!FinanceLogic.validMeal(o.getString("meal")))throw new Exception("Jenis makan tidak valid.");}
         JSONArray s=d.getJSONArray("sleep");ids.clear();for(int i=0;i<s.length();i++){JSONObject o=s.getJSONObject(i);if(!ids.add(o.getString("id")))throw new Exception("ID duplikat.");long n=Logic.duration(o.getString("start"),o.getString("end"));if(n<=0||n>1440)throw new Exception("Durasi tidur tidak valid.");o.getString("type");o.getString("note");}
+        if(d.has(Logic.SESSION))Logic.checkSession(d.getJSONObject(Logic.SESSION),s);
         JSONObject done=d.getJSONObject("dayDone");java.util.Iterator<String> keys=done.keys();while(keys.hasNext()){String day=keys.next();LocalDate.parse(day);done.getJSONObject(day);}
         JSONObject j=d.getJSONObject("journal");keys=j.keys();while(keys.hasNext()){String day=keys.next();LocalDate.parse(day);j.getString(day);}
     }

@@ -23,6 +23,16 @@ public class BackupTest {
           .put("mealTime0","13:30").put("mealTime1","19:00").put("mealEnabled0",true).put("mealEnabled1",false);
     }
     public static void main(String[] a)throws Exception{
+        {
+        JSONObject planned=ledger();
+        Logic.planSleep(planned,null,"sleep-id",java.time.LocalDateTime.parse("2026-12-26T23:00"),"Tidur malam");
+        JSONObject copy=BackupLogic.parse(BackupLogic.archive(planned,finance())).ledger;
+        ok(copy.getJSONObject(Logic.SESSION).getString("start").equals("2026-12-26 23:00"),"restore pending sleep");
+        copy.getJSONObject(Logic.SESSION).put("type","invalid");
+        rejects(()->BackupLogic.validateLedger(copy),"invalid sleep type");
+        copy.getJSONObject(Logic.SESSION).put("type","Tidur siang").put("start","2026-02-30 00:00");
+        rejects(()->BackupLogic.validateLedger(copy),"invalid sleep date");
+        }
         JSONObject l=ledger(),f=finance();
         JSONObject doc=BackupLogic.archive(l,f);BackupLogic.Data d=BackupLogic.parse(new JSONObject(doc.toString()));
         ok(!d.legacy&&d.ledger.getJSONArray("transactions").length()==1,"transaction round trip");
