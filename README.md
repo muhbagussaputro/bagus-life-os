@@ -1,6 +1,14 @@
-# Bagus Life OS — v1.7.0
+# Bagus Life OS — v1.8.0
 
 Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet untuk pembaruan GitHub dan katalog inspirasi.
+
+## Pop-up rutinitas di versi 1.8.0
+
+1. Pilih rutinitas yang memakai pengingat di Rutin → Edit. Buka Atur → Pengingat rutin → Uji pop-up untuk mencoba tampilan tanpa mengubah data.
+2. Ketuk Aktifkan pop-up, lalu beri izin tampil di atas aplikasi lain untuk Bagus Life OS dan kembali. Mode ini opsional dan awalnya mati. Izin untuk membaca notifikasi pembayaran terpisah.
+3. Saat jadwal tiba atau HP dibuka, kartu menampilkan satu rutinitas aktif hari ini yang belum selesai, mulai dari jadwal paling awal. Jeda menunda rutinitas itu 10 menit, maksimal sampai pergantian hari. Mengetuk di luar kartu tidak menutupnya. Tombol Kembali berfungsi sebagai jeda.
+4. Tekan Selesai untuk melihat pertanyaan “Apakah kamu membohongi diri sendiri?” Pilih Ya untuk kembali ke kartu, atau Tidak untuk mencentang tugas. Ketukan dalam 10 detik memicu pesan refleksi tambahan. Waktu respons tidak membuktikan kejujuran. Aksi cepat pada notifikasi biasa dan smartwatch tetap seperti semula.
+5. Matikan dari notifikasi status atau panel Pengingat rutin. Layanan berjalan selama mode aktif dan mencoba melanjutkan setelah HP menyala ulang. Jika layanan dihentikan oleh sistem, buka aplikasi kembali. Sistem dan aplikasi yang melindungi layar bisa membatasi tampilan. Mode ini tidak mengunci perangkat, membaca isi layar, atau melacak aplikasi lain.
 
 ## Tidur dan transfer di versi 1.7.0
 
@@ -47,7 +55,7 @@ Deteksi mengandalkan teks notifikasi yang diterima di HP. Format tak dikenal, no
 
 ## Tampilan dan pengingat
 
-Pasang Bagus-Life-OS-v1.7.0.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 11, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
+Pasang Bagus-Life-OS-v1.8.0.apk sebagai pembaruan langsung di Android 8 ke atas. Versi ini memakai versionCode 12, nama paket yang sama, dan format data yang sama. Cadangkan data sebelum memperbarui dan jangan hapus aplikasi lama.
 
 - Beranda menampilkan inspirasi, progres hari ini dan rutinitas paling awal yang belum selesai. Ketuk tanda centang untuk menyelesaikannya. Buka Rutin untuk membatalkan centang atau menyaring tugas yang tersisa.
 - Ketuk Belanja, Jurnal, Tidur atau Tren untuk mencatat dan mengevaluasi hari. Ketuk batang grafik mingguan untuk membuka daftar pada tanggal itu.

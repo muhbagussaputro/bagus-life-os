@@ -28,6 +28,50 @@ public final class Logic {
         return habit!=null && habit.optBoolean("notify") && !done
             && today.toString().equals(day) && active(habit,today);
     }
+    static boolean dueForPopup(JSONObject task,boolean done,ZonedDateTime now,long pausedUntil){
+        if(task==null||task.optString("id").isEmpty()||pausedUntil>now.toInstant().toEpochMilli())return false;
+        LocalDate today=now.toLocalDate();
+        if(!validReminder(task,today.toString(),today,done))return false;
+        try{return !LocalTime.parse(task.optString("time")).isAfter(now.toLocalTime());}
+        catch(DateTimeException invalid){return false;}
+    }
+    static JSONObject nextPopup(JSONArray tasks,JSONObject done,java.util.Map<String,?> pauses,ZonedDateTime now){
+        JSONObject first=null;
+        for(int i=0;i<tasks.length();i++){
+            JSONObject task=tasks.optJSONObject(i);if(task==null)continue;
+            String id=task.optString("id");Object until=pauses.get(id);
+            if(!dueForPopup(task,done!=null&&done.optBoolean(id),now,until instanceof Long?(Long)until:0L))continue;
+            if(first==null||task.optString("time").compareTo(first.optString("time"))<0)first=task;
+        }
+        return first;
+    }
+    static long popupPauseUntil(ZonedDateTime now){
+        ZonedDateTime later=snoozeUntil(now);
+        return (later==null?now.toLocalDate().plusDays(1).atStartOfDay(now.getZone()):later).toInstant().toEpochMilli();
+    }
+    static final class CheckIn {
+        enum Result { ASK, RETURN, COMPLETE, PAUSE, IGNORE }
+        final long shown;
+        boolean asking,quick,closed;
+        long asked;
+        CheckIn(long elapsed){shown=elapsed;}
+        Result finish(long elapsed){
+            if(closed||asking)return Result.IGNORE;
+            asking=true;asked=elapsed;quick=elapsed-shown<10000;
+            return Result.ASK;
+        }
+        Result answer(boolean yes,long elapsed){
+            // Do not let the second tap of a double-tap mark a habit complete.
+            if(closed||!asking||elapsed-asked<500)return Result.IGNORE;
+            asking=false;
+            if(yes)return Result.RETURN;
+            closed=true;return Result.COMPLETE;
+        }
+        Result pause(){
+            if(closed)return Result.IGNORE;
+            closed=true;return Result.PAUSE;
+        }
+    }
     static ZonedDateTime snoozeUntil(ZonedDateTime now){
         ZonedDateTime later=now.plusMinutes(10);
         return later.toLocalDate().equals(now.toLocalDate())?later:null;

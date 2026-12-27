@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         store=new Store(this);Reminders.channel(this);FinanceInbox.channel(this);MealReminders.scheduleAll(this);
         if(b!=null){
-            tab=b.getInt("tab",0);onlyPending=b.getBoolean("pending");savedY=b.getInt("y");expanded=b.getString("panel","");
+            pendingOverlay=b.getBoolean("pendingOverlay",false);tab=b.getInt("tab",0);onlyPending=b.getBoolean("pending");savedY=b.getInt("y");expanded=b.getString("panel","");
             habitDay=LocalDate.parse(b.getString("habit",Logic.today()));
             journalDay=LocalDate.parse(b.getString("journal",Logic.today()));
         }
@@ -70,6 +70,10 @@ public class MainActivity extends Activity {
         startupUpdateCheck();Inspiration.sync(this,false);
     }
     final SharedPreferences.OnSharedPreferenceChangeListener actions=(prefs,key)->{
+        if("enabled".equals(key)&&prefs==FocusService.prefs(this)){
+            if(ready&&scrollPage!=null&&tab==4)render();
+            return;
+        }
         if("financeEvent".equals(key)){
             if(ready&&scrollPage!=null&&(tab==0||tab==2||tab==4))render();
             return;
@@ -81,14 +85,16 @@ public class MainActivity extends Activity {
     };
     @Override protected void onStart(){
         super.onStart();getSharedPreferences("lifeos",0).registerOnSharedPreferenceChangeListener(actions);
+        FocusService.prefs(this).registerOnSharedPreferenceChangeListener(actions);
     }
     @Override protected void onStop(){
+        FocusService.prefs(this).unregisterOnSharedPreferenceChangeListener(actions);
         getSharedPreferences("lifeos",0).unregisterOnSharedPreferenceChangeListener(actions);super.onStop();
     }
-    @Override protected void onResume(){super.onResume();if(ready){store.reload();render();handleLaunch();}}
+    @Override protected void onResume(){super.onResume();if(ready){resumeOverlay();store.reload();render();handleLaunch();}}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);resetScroll=true;tab=Math.max(0,Math.min(4,i.getIntExtra("tab",0)));habitDay=LocalDate.now();store.reload();render();handleLaunch();}
-    void handleLaunch(){Intent i=getIntent();if(Intent.ACTION_SEND.equals(i.getAction())){receiveReceipt(i);return;}if(i.getBooleanExtra("updateCheck",false)){i.removeExtra("updateCheck");openSettings("Pembaruan aplikasi");checkUpdate(true);return;}String draft=i.getStringExtra("draftId");int slot=i.getIntExtra("mealSlot",-1);i.removeExtra("draftId");i.removeExtra("mealSlot");if(draft!=null){JSONObject d=FinanceInbox.draft(this,draft);if(d!=null){tab=2;render();reviewDraft(d);}}else if(slot>=0&&slot<2){tab=2;render();mealEntry(slot);}}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("tab",tab);b.putBoolean("pending",onlyPending);b.putInt("y",scrollPage==null?0:scrollPage.getScrollY());
+    void handleLaunch(){Intent i=getIntent();if(i.getBooleanExtra("routinePanel",false)){i.removeExtra("routinePanel");openSettings("Pengingat rutin");return;}if(Intent.ACTION_SEND.equals(i.getAction())){receiveReceipt(i);return;}if(i.getBooleanExtra("updateCheck",false)){i.removeExtra("updateCheck");openSettings("Pembaruan aplikasi");checkUpdate(true);return;}String draft=i.getStringExtra("draftId");int slot=i.getIntExtra("mealSlot",-1);i.removeExtra("draftId");i.removeExtra("mealSlot");if(draft!=null){JSONObject d=FinanceInbox.draft(this,draft);if(d!=null){tab=2;render();reviewDraft(d);}}else if(slot>=0&&slot<2){tab=2;render();mealEntry(slot);}}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("pendingOverlay",pendingOverlay);b.putInt("tab",tab);b.putBoolean("pending",onlyPending);b.putInt("y",scrollPage==null?0:scrollPage.getScrollY());
         b.putString("panel",expanded);b.putString("habit",habitDay.toString());b.putString("journal",journalDay.toString());}
     int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+0.5f);}
     LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
@@ -1252,7 +1258,8 @@ public class MainActivity extends Activity {
         button(c,"Aktifkan semua",true,()->confirm("Aktifkan pengingat?","Semua rutinitas yang ada akan mengirim notifikasi pada hari dan waktu yang dipilih.",()->{for(int i=0;i<hs.length();i++)Store.put(hs.optJSONObject(i),"notify",true);store.save();Reminders.scheduleAll(this,store);requestNotifications();render();}));
         button(c,"Izin notifikasi",false,()->{if(!permitted&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestNotifications();else openNotificationSettings();});
         if(Build.VERSION.SDK_INT>=31&&!exact)button(c,"Izinkan alarm presisi",false,()->{try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));}catch(Exception e){show("Buka izin Alarm & pengingat di Pengaturan Android.");}});
-        button(c,"Uji notifikasi",false,()->testNotification());button(c,"Matikan semua",false,()->{for(int i=0;i<hs.length();i++)Store.put(hs.optJSONObject(i),"notify",false);store.save();Reminders.scheduleAll(this,store);render();});
+        button(c,"Uji notifikasi",false,()->testNotification());button(c,"Matikan semua",false,()->{for(int i=0;i<hs.length();i++)Store.put(hs.optJSONObject(i),"notify",false);store.save();Reminders.scheduleAll(this,store);FocusService.disable(this);render();});
+        overlaySettings(c);
         paymentSettings();
         c=panel("Pengingat pengeluaran makan",LifeVisuals.PLUS);notice(c,"Makan siang "+MealReminders.time(this,0)+" · Makan malam "+MealReminders.time(this,1)+" · hanya jika belum dicatat / belum ditandai tanpa biaya.");button(c,"Atur pengingat makan",false,()->mealSettings());
         c=panel("Keuangan & pernikahan",LifeVisuals.WALLET);notice(c,"Saldo awal "+Logic.money(store.data.optLong("opening"))+" · Target nikah "+store.data.optString("weddingDate"));button(c,"Saldo awal",false,()->openingDialog());button(c,"Target keuangan",false,()->goalDialog());button(c,"Kesiapan menikah",false,()->readinessDialog());
@@ -1318,6 +1325,47 @@ public class MainActivity extends Activity {
                 new AlertDialog.Builder(this).setTitle("Izinkan instalasi pembaruan").setMessage("Aktifkan Izinkan dari sumber ini untuk Bagus Life OS. Setelah kembali, tekan Pasang APK yang sudah diunduh. Android tetap meminta persetujuan instalasi.").setNegativeButton("Nanti",null).setPositiveButton("Buka izin",(d,w)->{try{UpdateClient.install(this);}catch(Exception e){show("Izin pemasangan tidak tersedia.");}}).show();
             }else UpdateClient.install(this);
         }catch(Exception e){show(e.getMessage()==null?"Pemasangan tidak tersedia.":e.getMessage());}
+    }
+    boolean pendingOverlay;
+    void resumeOverlay(){
+        boolean granted=Settings.canDrawOverlays(this);
+        if(pendingOverlay){
+            pendingOverlay=false;
+            if(granted)FocusService.enable(this);
+            else show("Izin belum diberikan. Notifikasi biasa tetap tersedia.");
+        }else if(FocusService.enabled(this)){
+            if(!granted)FocusService.disable(this);
+            else if(!FocusService.running())FocusService.enable(this);
+        }
+    }
+    void overlaySettings(LinearLayout parent){
+        gap(parent,10);divider(parent);gap(parent,12);
+        boolean on=FocusService.enabled(this)&&Settings.canDrawOverlays(this);
+        LinearLayout line=row();weight(line,txt("Pop-up saat buka HP",16,WHITE,true));
+        line.addView(txt(on?"Aktif":"Nonaktif",13,on?MINT:MUTED,true));add(parent,line);gap(parent,6);
+        notice(parent,"Satu rutinitas yang sudah waktunya muncul saat HP dibuka atau jadwal tiba. Jeda 10 menit atau konfirmasi Selesai.");
+        boolean hasRoutine=false;JSONArray habits=store.arr("habits");
+        for(int j=0;j<habits.length();j++)if(habits.optJSONObject(j).optBoolean("notify")){hasRoutine=true;break;}
+        if(!hasRoutine)notice(parent,"Belum ada pengingat aktif. Buka Rutin → Edit untuk memilih rutinitas yang ingin diingatkan.");
+        if(on)notice(parent,"Matikan kapan saja di sini atau dari notifikasi status. Android dapat menyembunyikan kartu pada layar tertentu.");
+        button(parent,on?"Matikan pop-up":"Aktifkan pop-up",!on,()->{
+            if(on){FocusService.disable(this);render();return;}
+            confirm("Tampilkan pengingat di atas aplikasi lain?",
+                "Kartu akan menutupi aplikasi yang sedang kamu gunakan sampai dijeda atau diselesaikan. Life OS menggunakan layanan dengan notifikasi status dan tidak membaca isi layar. Pilih Bagus Life OS di setelan Android, izinkan tampil di atas aplikasi lain, lalu kembali.",
+                ()->{
+                    if(Settings.canDrawOverlays(this)){FocusService.enable(this);render();return;}
+                    pendingOverlay=true;
+                    try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
+                    catch(RuntimeException e){
+                        try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));}
+                        catch(RuntimeException unsupported){pendingOverlay=false;show("Pengaturan pop-up tidak tersedia di HP ini.");}
+                    }
+                });
+        });
+        button(parent,"Uji pop-up",false,()->{
+            JSONObject sample=Store.obj("title","Rapikan tempat tidur","category","Kebersihan","time",LocalTime.now().format(Logic.CLOCK));
+            new ReminderCard(this,sample,true,()->show("Simulasi dijeda"),()->show("Simulasi selesai")).show();
+        });
     }
     void openNotificationSettings(){try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}catch(Exception e){show("Buka Pengaturan Android > Aplikasi > Notifikasi.");}}
     void requestNotifications(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},22);}

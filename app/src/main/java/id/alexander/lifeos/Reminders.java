@@ -39,7 +39,9 @@ final class Reminders {
         PendingIntent p=pending(c,id,action,null,true);
         if(p!=null){c.getSystemService(AlarmManager.class).cancel(p);p.cancel();}
     }
+    static SharedPreferences pauses(Context c){return c.getSharedPreferences("routine_pauses",Context.MODE_PRIVATE);}
     static void dismiss(Context c,String id){
+        pauses(c).edit().remove(id).apply();
         removeAlarm(c,id,AGAIN);
         c.getSystemService(NotificationManager.class).cancel(id,1);
     }
@@ -57,9 +59,17 @@ final class Reminders {
         }catch(SecurityException e){am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,p);}
     }
     static void schedule(Context c,JSONObject h){
-        String id=h.optString("id");cancel(c,id);
-        if(!h.optBoolean("notify",false))return;
-        ZonedDateTime next=Logic.nextAlarm(h,ZonedDateTime.now());
+        String id=h.optString("id");
+        if(!h.optBoolean("notify",false)){cancel(c,id);return;}
+        removeAlarm(c,id,FIRE);
+        c.getSystemService(NotificationManager.class).cancel(id,1);
+        ZonedDateTime now=ZonedDateTime.now();
+        long until=pauses(c).getLong(id,0);
+        if(until>now.toInstant().toEpochMilli()){
+            ZonedDateTime resume=Instant.ofEpochMilli(until).atZone(now.getZone());
+            if(resume.toLocalDate().equals(now.toLocalDate()))alarm(c,id,AGAIN,resume);
+        }else if(until!=0)pauses(c).edit().remove(id).apply();
+        ZonedDateTime next=Logic.nextAlarm(h,now);
         if(next!=null)alarm(c,id,FIRE,next);
     }
     static void scheduleAll(Context c,Store s){
@@ -77,13 +87,16 @@ final class Reminders {
         }
         if(SNOOZE.equals(action)){
             ZonedDateTime target=Logic.snoozeUntil(now);
-            if(target!=null){
-                alarm(c,id,AGAIN,target);
-                c.getSystemService(NotificationManager.class).cancel(id,1);
-            }
+            pauses(c).edit().putLong(id,Logic.popupPauseUntil(now)).apply();
+            if(target!=null)alarm(c,id,AGAIN,target);
+            c.getSystemService(NotificationManager.class).cancel(id,1);
+            FocusService.pauseChanged();
             return;
         }
         if(!FIRE.equals(action)&&!AGAIN.equals(action))return;
+        if(!Logic.dueForPopup(h,false,now,pauses(c).getLong(id,0)))return;
+        pauses(c).edit().remove(id).apply();
+        FocusService.trigger();
         channel(c);if(!canPost(c,CHANNEL))return;
         String text=(AGAIN.equals(action)?"Ditunda dari ":"Jadwal ")+h.optString("time")+" · "+h.optString("category");
         Notification.Builder n=base(c,CHANNEL).setContentTitle(h.optString("title")).setContentText(text)

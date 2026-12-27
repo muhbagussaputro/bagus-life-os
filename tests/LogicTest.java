@@ -74,6 +74,48 @@ public class LogicTest {
         check(Logic.snoozeUntil(monday).equals(monday.plusMinutes(10)),"ten minute snooze");
         check(Logic.snoozeUntil(monday.withHour(23).withMinute(49)).toLocalTime().equals(LocalTime.of(23,59)),"late snooze");
         check(Logic.snoozeUntil(monday.withHour(23).withMinute(50))==null,"no rollover");
+        {
+            ZonedDateTime now=ZonedDateTime.of(2026,12,27,10,0,0,0,ZoneId.of("Asia/Jakarta"));
+            JSONObject earlier=h("08:00","0000001").put("id","early").put("notify",true);
+            JSONObject today=h("10:00","1111111").put("id","now").put("notify",true);
+            JSONObject silent=h("06:00","1111111").put("id","silent").put("notify",false);
+            JSONObject later=h("10:01","1111111").put("id","later").put("notify",true);
+            JSONObject weekday=h("05:00","1111100").put("id","week").put("notify",true);
+            JSONArray pending=new JSONArray().put(silent).put(later).put(weekday).put(today).put(earlier);
+            java.util.Map<String,Long> paused=new java.util.HashMap<>();
+            check(Logic.nextPopup(pending,null,paused,now)==earlier,"one oldest eligible reminder on unlock");
+            check(Logic.dueForPopup(today,false,now,0),"exact scheduled minute");
+            check(!Logic.dueForPopup(later,false,now,0),"no premature reminders");
+            check(!Logic.dueForPopup(weekday,false,now,0),"skip wrong weekday");
+            check(!Logic.dueForPopup(silent,false,now,0),"skip disabled notifications");
+            check(!Logic.dueForPopup(today,true,now,0),"skip completed routine");
+            check(!Logic.dueForPopup(null,false,now,0),"ignore deleted routine");
+            check(!Logic.dueForPopup(h("25:00","1111111").put("notify",true).put("id","bad"),false,now,0),"skip malformed time");
+            JSONObject done=new JSONObject().put("early",true);
+            check(Logic.nextPopup(pending,done,paused,now)==today,"advance after completing previous task");
+            long until=Logic.popupPauseUntil(now);
+            check(until-now.toInstant().toEpochMilli()==600000,"pause ten minutes");
+            paused.put("now",until);
+            check(Logic.nextPopup(pending,done,paused,now.plusSeconds(30))==null,"repeated unlock while paused");
+            check(Logic.nextPopup(pending,done,paused,now.plusMinutes(1))==later,"different habit still eligible");
+            check(Logic.nextPopup(pending,done,paused,now.plusMinutes(10))==today,"paused until boundary");
+            check(Logic.popupPauseUntil(now.withHour(23).withMinute(57))==now.plusDays(1).withHour(0).toInstant().toEpochMilli(),"pause clipped at midnight");
+            check(Logic.nextPopup(pending,null,paused,now.plusDays(1))==weekday,"Monday activates earlier weekday task");
+            check(Logic.nextPopup(pending,new JSONObject().put("week",true),paused,now.plusDays(1))==today,"expired pause has no effect on Monday");
+            Logic.CheckIn card=new Logic.CheckIn(100);
+            check(card.answer(false,200)==Logic.CheckIn.Result.IGNORE,"cannot complete without asking");
+            check(card.finish(350)==Logic.CheckIn.Result.ASK&&card.quick,"immediate tap triggers prompt");
+            check(card.finish(450)==Logic.CheckIn.Result.IGNORE,"single confirmation");
+            check(card.answer(false,500)==Logic.CheckIn.Result.IGNORE,"ignore accidental double tap");
+            check(card.answer(true,900)==Logic.CheckIn.Result.RETURN&&!card.closed&&!card.asking,"yes returns to reminder");
+            check(card.finish(10100)==Logic.CheckIn.Result.ASK&&!card.quick,"ask even after ten seconds");
+            check(card.answer(false,10600)==Logic.CheckIn.Result.COMPLETE,"no completes after confirmation");
+            check(card.answer(false,11200)==Logic.CheckIn.Result.IGNORE,"no repeat completion");
+            check(card.pause()==Logic.CheckIn.Result.IGNORE,"cannot snooze after completion");
+            Logic.CheckIn another=new Logic.CheckIn(0);
+            check(another.pause()==Logic.CheckIn.Result.PAUSE,"snooze closes without a check mark");
+            check(another.finish(1000)==Logic.CheckIn.Result.IGNORE,"no completion after snooze");
+        }
         System.out.println("TOTAL "+count+" passed");
     }
 }
