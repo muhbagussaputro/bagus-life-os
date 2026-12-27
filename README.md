@@ -1,5 +1,7 @@
 # Bagus Life OS — v1.8.0
 
+**Melanjutkan proyek?** Baca [panduan agent](AGENTS.md) lalu [riwayat pembaruan](CHANGELOG.md). Untuk memasang aplikasi, buka [rilis stabil terbaru](https://github.com/muhbagussaputro/bagus-life-os/releases/latest). Bagian versi lama di bawah menjelaskan riwayat. Repo sekarang publik.
+
 Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet untuk pembaruan GitHub dan katalog inspirasi.
 
 ## Pop-up rutinitas di versi 1.8.0
@@ -96,8 +98,8 @@ Pengiriman menggunakan penerusan notifikasi sistem, termasuk pada Wear OS yang t
 - Format data local JSON schema 1. Penyimpanan melalui SharedPreferences privat. Tidak ada sync cloud, lock biometrik/PIN dalam aplikasi, atau enkripsi ekspor. Internet dipakai untuk updater dan katalog GitHub; tidak ada pengiriman data keuangan maupun notifikasi transaksi. Perlindungan bergantung pada sandbox aplikasi dan kunci perangkat.
 - Riwayat checklist dihitung berdasarkan definisi rutinitas saat ini; perubahan jadwal atau penghapusan rutinitas dapat mengubah ringkasan historis.
 - Pengingat bergantung pada izin notifikasi dan alarm, pembatasan daya produsen, Do Not Disturb dan force-stop; tanpa izin alarm presisi, waktu mungkin bergeser. Jadwal kembali dipasang saat boot dan perubahan waktu/zona waktu.
-- Tes logika standalone ada di tests/LogicTest.java. Jalankan dengan ECJ/JDK dan library org.json (20240303).
-- Validasi build: aapt2 link, ECJ compile, D8 dex, zipalign, APK signature v2/v3 valid, 11 pemeriksaan logika lama + 38 pemeriksaan finansial lulus menggunakan notifikasi sintetis. Belum diuji di emulator/HP nyata; tes penerimaan pertama diperlukan.
+- Tes logika ada di folder tests. Jalankan kelima suite sesuai AGENTS.md.
+- Arsip pengujian awal: aapt2 link, ECJ compile, D8 dex, zipalign, APK signature v2/v3 valid, 11 pemeriksaan logika lama + 38 pemeriksaan finansial lulus menggunakan notifikasi sintetis. Belum diuji di emulator/HP nyata; tes penerimaan pertama diperlukan.
 
 ## GitHub dan pemeliharaan
 
