@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="id.alexander.lifeos" android:versionCode="12" android:versionName="1.8.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="id.alexander.lifeos" android:versionCode="13" android:versionName="1.9.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
@@ -31,6 +31,8 @@
         </service>
         <provider android:name=".UpdateApkProvider" android:authorities="id.alexander.lifeos.updates" android:exported="false" android:grantUriPermissions="true"/>
         <service android:name=".UpdateJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+        <service android:name=".PriceJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+        <receiver android:name=".AssetReminder" android:exported="false"/>
         <receiver android:name=".MealReceiver" android:exported="false"/>
         <receiver android:name=".ReminderReceiver" android:exported="false"/>
         <receiver android:name=".BootReceiver" android:exported="false">

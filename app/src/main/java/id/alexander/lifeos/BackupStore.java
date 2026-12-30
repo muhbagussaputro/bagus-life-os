@@ -14,7 +14,7 @@ final class BackupStore {
         return f;
     }
     static JSONObject snapshot(Context c,Store s)throws Exception{
-        synchronized(FinanceInbox.class){s.reload();return BackupLogic.archive(s.data,finance(c));}
+        synchronized(FinanceInbox.class){s.reload();return BackupLogic.archive(s.data,finance(c),PriceStore.read(c));}
     }
     static byte[] bytes(JSONObject doc)throws Exception{
         byte[] b=doc.toString(2).getBytes(StandardCharsets.UTF_8);
@@ -42,7 +42,7 @@ final class BackupStore {
     static void apply(Context c,Store s,BackupLogic.Data incoming)throws Exception{
         JSONArray oldHabits, oldDrafts;
         synchronized(FinanceInbox.class){
-            s.reload();JSONObject old=BackupLogic.archive(s.data,finance(c));BackupLogic.Data before=BackupLogic.parse(old);
+            s.reload();JSONObject old=BackupLogic.archive(s.data,finance(c),PriceStore.read(c));BackupLogic.Data before=BackupLogic.parse(old);
             // A legacy import keeps the existing notification sources and inbox.
             // Keep their custom wallet definitions without carrying over balances.
             if(incoming.legacy){
@@ -57,9 +57,11 @@ final class BackupStore {
                 s.data=incoming.ledger;
                 if(!s.save())throw new IOException("Data gagal disimpan.");
                 if(!incoming.legacy&&!writeFinance(c,incoming.finance,false,"{}"))throw new IOException("Pengaturan gagal disimpan.");
+                if(!PriceStore.replace(c,incoming.prices))throw new IOException("Riwayat harga gagal disimpan.");
             }catch(Exception e){
                 s.data=before.ledger;boolean restored=s.save();
                 if(!incoming.legacy)restored=writeFinance(c,before.finance,capture,seen)&&restored;
+                restored=PriceStore.replace(c,before.prices)&&restored;
                 throw new IOException(restored?"Impor gagal; data sebelumnya dipulihkan.":"Impor gagal. Gunakan pemulihan sebelum impor.",e);
             }
         }

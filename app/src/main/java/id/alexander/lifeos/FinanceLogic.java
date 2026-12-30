@@ -357,8 +357,8 @@ public final class FinanceLogic {
         for(String a:Catalog.ids(data,"account",true))result.put(a,w.optLong(a,0));
         JSONArray tx=data.optJSONArray("transactions");if(tx==null)return result;
         for(int i=0;i<tx.length();i++){JSONObject t=tx.optJSONObject(i);if(t==null)continue;String a=account(t);long n=t.optLong("amount");String type=t.optString("type");
-            if(type.equals("income")||type.equals("withdraw"))result.put(a,result.get(a)+n);
-            if(type.equals("expense")||type.equals("save")||type.equals("transfer"))result.put(a,result.get(a)-n);
+            if(type.equals("income")||type.equals("withdraw")||type.equals(AssetLogic.SELL))result.put(a,result.get(a)+n);
+            if(type.equals("expense")||type.equals("save")||type.equals("transfer")||type.equals(AssetLogic.BUY)||type.equals(AssetLogic.FEE))result.put(a,result.get(a)-n);
             if(type.equals("transfer")){String dest=t.optString("dest",UNKNOWN);if(!validAccount(dest))dest=UNKNOWN;result.put(dest,result.get(dest)+n);}
         }return result;
     }
@@ -368,7 +368,13 @@ public final class FinanceLogic {
     }
     static boolean possibleDuplicate(JSONArray tx,JSONObject d){
         if(d.optLong("amount")==0)return false;
-        for(int i=0;i<tx.length();i++){JSONObject t=tx.optJSONObject(i);if(t!=null&&t.optString("date").equals(d.optString("date"))&&t.optLong("amount")==d.optLong("amount")&&t.optString("type").equals(d.optString("type")))return true;}
+        for(int i=0;i<tx.length();i++){JSONObject t=tx.optJSONObject(i);if(t!=null&&t.optString("date").equals(d.optString("date"))&&t.optLong("amount")==d.optLong("amount")&&sameFlow(t.optString("type"),d.optString("type")))return true;}
         return false;
+    }
+    // A bank notice for an asset purchase arrives as spending or as a transfer.
+    static boolean sameFlow(String saved,String next){
+        if(saved.equals(next))return true;
+        if(saved.equals(AssetLogic.BUY)||saved.equals(AssetLogic.FEE))return next.equals("expense")||next.equals("transfer");
+        return saved.equals(AssetLogic.SELL)&&next.equals("income");
     }
 }

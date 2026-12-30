@@ -6,8 +6,9 @@ android {
         applicationId 'id.alexander.lifeos'
         minSdk 26
         targetSdk 35
-        versionCode 12
-        versionName '1.8.0'
+        versionCode 13
+        versionName '1.9.0'
+        testInstrumentationRunner 'id.alexander.lifeos.AssetDeviceTest'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -16,6 +17,11 @@ android {
     buildTypes {
         release {
             minifyEnabled false
+        }
+        // Side-by-side test app (id.alexander.lifeos.uji). It has its own empty data.
+        uji {
+            initWith debug
+            applicationIdSuffix '.uji'
         }
     }
 }
