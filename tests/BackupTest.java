@@ -34,6 +34,11 @@ public class BackupTest {
         rejects(()->BackupLogic.validateLedger(copy),"invalid sleep date");
         }
         JSONObject l=ledger(),f=finance();
+        JSONObject plan=new JSONObject().put("fund",500000).put("fixed",100000).put("day",25).put("cap",false)
+            .put("start","2027-01-01").put("end","2027-01-31").put("reserves",new JSONObject());
+        JSONObject budgetBackup=BackupLogic.archive(ledger().put("dailyBudget",plan),finance());
+        ok(budgetBackup.getInt("version")==4&&BackupLogic.parse(budgetBackup).ledger.getJSONObject("dailyBudget").getLong("fund")==500000,"budget backup preserved");
+        rejects(()->BackupLogic.archive(ledger().put("dailyBudget",plan.put("day",32)),finance()),"invalid payday");
         JSONObject doc=BackupLogic.archive(l,f);BackupLogic.Data d=BackupLogic.parse(new JSONObject(doc.toString()));
         ok(!d.legacy&&d.ledger.getJSONArray("transactions").length()==1,"transaction round trip");
         ok(d.ledger.getJSONObject("walletOpening").getLong("Cash")==10000,"opening per wallet preserved");
