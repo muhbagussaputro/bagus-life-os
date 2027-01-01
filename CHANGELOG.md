@@ -6,6 +6,16 @@ Baca entri pertama untuk melanjutkan pekerjaan. Baris dokumentasi tidak mengubah
 
 <!-- catatan-terbaru -->
 
+## 2027-01-01 · Nonrilis · Aturan cadangan Google Drive pribadi
+
+- **Permintaan** — Temukan kembali data pribadi dari akun Google yang sama setelah ganti HP.
+- **Hasil dan cara pakai** — [Aturan cadangan Drive](docs/aturan-cadangan-drive.md) untuk implementasi berikutnya. Mencakup izin sekali saat dibutuhkan, kode pemulihan, antrean offline, konflik, pemulihan dan pengujian. Menu yang dijelaskan masih rancangan.
+- **Berkas** — `docs/aturan-cadangan-drive.md`, `CHANGELOG.md`.
+- **Data dan izin** — Belum ada perubahan aplikasi, izin atau unggahan data.
+- **Pengujian** — Tinjauan format v1.10.0, alur impor lokal dan dokumentasi Google. Tidak ada build baru.
+- **Distribusi** — Dokumentasi saja. [Rilis v1.10.0](https://github.com/muhbagussaputro/bagus-life-os/releases/tag/v1.10.0) berasal dari [ba63cad](https://github.com/muhbagussaputro/bagus-life-os/commit/ba63cad56e279b22b06447bc46d4b02a73448e87). SHA-256 APK unduhan cocok dengan hasil build yang tercantum di bawah.
+- **Sisa pekerjaan** — Implementasi, konfigurasi OAuth, pengujian dua akun dan dua perangkat.
+
 ## 2027-01-01 · v1.10.0 · kode 15 · Anggaran harian adaptif dan ringkasan portofolio
 
 - **Permintaan** — Jadikan anggaran harian fitur utama dan ringkas hasil portofolio tanpa indikator teknikal.
