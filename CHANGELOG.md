@@ -12,9 +12,9 @@ Baca entri pertama untuk melanjutkan pekerjaan. Baris dokumentasi tidak mengubah
 - **Hasil dan cara pakai** — Pilih **Uang → Aset → Pantauan → Aktifkan harga online**. Currency API menyediakan BTC/IDR harian, bukan harga real-time. Aplikasi mencoba mirror resmi bila sumber utama gagal. Harga manual tetap tersedia; emas dan kurs tidak berubah.
 - **Berkas** — `AGENTS.md`, `README.md`, `app/build.gradle`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/id/alexander/lifeos/AssetLogic.java`, `app/src/main/java/id/alexander/lifeos/AssetScreen.java`, `app/src/main/java/id/alexander/lifeos/PriceClient.java`, `app/src/main/java/id/alexander/lifeos/PriceLogic.java`, `app/src/androidTest/java/id/alexander/lifeos/AssetDeviceTest.java`, `build-apk.sh`, `tests/PriceTest.java`.
 - **Data dan izin** — Tetap tanpa izin Android baru atau API key. Tidak mengirim saldo, jumlah aset, atau catatan. Pertahankan harga manual serta tanggal acuan; jangan tampilkan kutipan lama INDODAX dengan nama penyedia baru.
-- **Pengujian** — Cek respons asli kedua URL, tes JVM termasuk fallback, validasi tanggal dan penolakan harga lama, tanda tangan rilis, serta upgrade dari APK publik sebelumnya.
-- **Distribusi** — Kandidat v1.9.1 menggunakan nama paket lama dan kode versi 14.
-- **Sisa pekerjaan** — Uji di HP fisik dan catat verifikasi APK publik.
+- **Pengujian** — 919 tes JVM lulus; respons asli kedua URL diproses. Uji di emulator Android 9 dari APK publik v1.9.0 mempertahankan 14 bidang data uji dan harga BTC manual setelah dua peluncuran. Tanda tangan v2/v3 dan sertifikat lama terverifikasi.
+- **Distribusi** — [Rilis publik v1.9.1](https://github.com/muhbagussaputro/bagus-life-os/releases/tag/v1.9.1), kode 14, sumber [2db57b5](https://github.com/muhbagussaputro/bagus-life-os/commit/2db57b55eaae57e658a35b734a0c911490790398). `Bagus-Life-OS-v1.9.1.apk` diunduh tanpa autentikasi dan identik dengan APK yang diuji (SHA-256 `22be1ed45ff52a57c3cc51449a1e168c886f55a12b92c5c2a0b4fca5d9d05443`).
+- **Sisa pekerjaan** — Uji pembaruan dan harga online langsung di HP fisik. PR #1 tidak di-merge sebagai bagian dari rilis APK ini.
 
 ## 2027-01-01 · v1.9.0 · kode 13 · Rilis publik: harga BTC manual
 
