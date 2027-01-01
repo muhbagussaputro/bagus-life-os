@@ -40,6 +40,19 @@ final class BackupStore {
         return e.commit();
     }
     static void apply(Context c,Store s,BackupLogic.Data incoming)throws Exception{
+        apply(c,s,incoming,false);
+    }
+    static void rollback(Context c)throws Exception{
+        BackupLogic.Data before=readCheckpoint(c);
+        Store store=new Store(c);
+        store.data=before.ledger;
+        if(!store.save()||!writeFinance(c,before.finance,false,"{}")||!PriceStore.replace(c,before.prices))
+            throw new IOException();
+        Reminders.scheduleAll(c,store);
+        MealReminders.scheduleAll(c);
+    }
+    static void apply(Context c,Store s,BackupLogic.Data incoming,boolean cloud)throws Exception{
+        if(DriveSync.prefs(c).getBoolean("restoring",false))throw new IOException("Buka ulang aplikasi untuk menyelesaikan pemulihan.");
         JSONArray oldHabits, oldDrafts;
         synchronized(FinanceInbox.class){
             s.reload();JSONObject old=BackupLogic.archive(s.data,finance(c),PriceStore.read(c));BackupLogic.Data before=BackupLogic.parse(old);
@@ -53,6 +66,7 @@ final class BackupStore {
             oldHabits=before.ledger.getJSONArray("habits");oldDrafts=before.finance.getJSONArray("drafts");
             boolean capture=FinanceInbox.capture(c);String seen=FinanceInbox.prefs(c).getString("seen","{}");
             saveCheckpoint(c,old);
+            if(cloud&&!DriveSync.prefs(c).edit().putBoolean("restoring",true).commit())throw new IOException();
             try{
                 s.data=incoming.ledger;
                 if(!s.save())throw new IOException("Data gagal disimpan.");
@@ -62,9 +76,11 @@ final class BackupStore {
                 s.data=before.ledger;boolean restored=s.save();
                 if(!incoming.legacy)restored=writeFinance(c,before.finance,capture,seen)&&restored;
                 restored=PriceStore.replace(c,before.prices)&&restored;
+                if(cloud&&restored)DriveSync.prefs(c).edit().remove("restoring").commit();
                 throw new IOException(restored?"Impor gagal; data sebelumnya dipulihkan.":"Impor gagal. Gunakan pemulihan sebelum impor.",e);
             }
         }
+        if(cloud&&!DriveSync.prefs(c).edit().remove("restoring").commit())throw new IOException();
         for(int i=0;i<oldHabits.length();i++)Reminders.cancel(c,oldHabits.optJSONObject(i).optString("id"));
         if(!incoming.legacy){NotificationManager nm=c.getSystemService(NotificationManager.class);for(int i=0;i<oldDrafts.length();i++)nm.cancel("finance:"+oldDrafts.optJSONObject(i).optString("id"),3);}
         Reminders.scheduleAll(c,s);MealReminders.scheduleAll(c);

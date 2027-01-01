@@ -6,6 +6,16 @@ Baca entri pertama untuk melanjutkan pekerjaan. Baris dokumentasi tidak mengubah
 
 <!-- catatan-terbaru -->
 
+## 2027-01-02 · v1.11.0 · kode 16 · Cadangan dan pemulihan Drive pribadi (kandidat uji)
+
+- **Permintaan** — Terapkan cadangan otomatis dan pemulihan ke Drive masing-masing pengguna. Rilis hanya setelah seluruh uji penting lulus.
+- **Hasil dan cara pakai** — Di APK uji, buka Atur → Data & privasi → Hubungkan Google Drive. Periksa akun lalu simpan dan konfirmasi kode pemulihan. Saat instal ulang, buka akun yang sama, pilih salinan dan tinjau sebelum memulihkan.
+- **Berkas** — `.github/workflows/android-ci.yml`, `AGENTS.md`, `README.md`, `app/build.gradle`, `app/src/androidTest/java/id/alexander/lifeos/AssetDeviceTest.java`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/id/alexander/lifeos/BackupStore.java`, `app/src/main/java/id/alexander/lifeos/DriveApi.java`, `app/src/main/java/id/alexander/lifeos/DriveJob.java`, `app/src/main/java/id/alexander/lifeos/DriveLogic.java`, `app/src/main/java/id/alexander/lifeos/DriveScreen.java`, `app/src/main/java/id/alexander/lifeos/DriveSync.java`, `app/src/main/java/id/alexander/lifeos/LifeApplication.java`, `app/src/main/java/id/alexander/lifeos/MainActivity.java`, `build-apk.sh`, `docs/drive-pengujian.md`, `gradle.properties`, `tests/DriveTest.java`
+- **Data dan izin** — Akses opsional drive.appdata dan Google Play services. Enkripsi AES-GCM sebelum unggah, kunci lokal dilindungi Android Keystore. Draf tidak dikirim. JSON manual tetap tersedia tanpa enkripsi. Tidak ada izin Gmail.
+- **Pengujian** — 986 pemeriksaan JVM lulus (87 + 116 + 24 + 53 + 458 + 133 + 67 + 48). Drive dan HTTP disimulasikan. Gradle 8.9 berhasil membuat APK uji dan release unsigned, termasuk lintVital. Tinjau peringatan D8 dari pustaka Google saat uji langsung.
+- **Distribusi** — Tertunda. APK produksi belum ditandatangani dan belum dipublikasikan. Rilis v1.10.0 tetap tersedia.
+- **Sisa pekerjaan** — Verifikasi [alur penerimaan](docs/drive-pengujian.md), termasuk OAuth Android, dua akun Google, dua instalasi, pergantian perangkat dan upgrade dengan sertifikat produksi.
+
 ## 2027-01-01 · Nonrilis · Aturan cadangan Google Drive pribadi
 
 - **Permintaan** — Temukan kembali data pribadi dari akun Google yang sama setelah ganti HP.

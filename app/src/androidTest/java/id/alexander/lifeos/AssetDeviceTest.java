@@ -27,13 +27,55 @@ public class AssetDeviceTest extends Instrumentation {
         Bundle out=new Bundle();
         try{
             if(!Build.FINGERPRINT.contains("generic")&&!Build.HARDWARE.matches("ranchu|goldfish"))throw new AssertionError("Hanya untuk emulator.");
-            if(step.equals("seed"))seed();else if(step.equals("ui"))ui();else if(step.equals("kept"))kept();else if(step.equals("live"))live();else if(step.equals("offline"))offline();else if(step.equals("midnight"))midnight();else if(step.equals("big"))big();else if(step.equals("chart"))chart();else throw new AssertionError(step);
+            if(step.equals("drive"))drive();else if(step.equals("seed"))seed();else if(step.equals("ui"))ui();else if(step.equals("kept"))kept();else if(step.equals("live"))live();else if(step.equals("offline"))offline();else if(step.equals("midnight"))midnight();else if(step.equals("big"))big();else if(step.equals("chart"))chart();else throw new AssertionError(step);
             log.append("TOTAL ").append(passed).append(" passed\n");
         }catch(Throwable t){StringWriter w=new StringWriter();t.printStackTrace(new PrintWriter(w));log.append("GAGAL ").append(w);if(a!=null)try{log.append("Layar: ").append(words());shot("gagal");}catch(Throwable ignored){}}
         out.putString(REPORT_KEY_STREAMRESULT,"\n"+log);finish(log.indexOf("GAGAL")<0?Activity.RESULT_OK:Activity.RESULT_CANCELED,out);
     }
     private void ok(boolean v,String s){if(!v)throw new AssertionError(s);passed++;log.append("PASS ").append(s).append('\n');}
     private Context ctx(){return getTargetContext();}
+    private void drive()throws Exception{
+        if(!ctx().getPackageName().endsWith(".uji"))throw new AssertionError("Gunakan paket .uji");
+        Context c=ctx();
+        DriveSync.pause(c);
+        Store s=new Store(c);
+        s.data=Store.defaults();
+        s.data.put("name","Contoh");
+        s.data.getJSONObject("journal").put("2027-01-01","Catatan sintetis");
+        s.data.put("dailyBudget",Store.obj("day",1,"start","2027-01-01","end","2027-01-31",
+            "fund",2000000,"fixed",100000,"cap",false,"reserves",new JSONObject()));
+        ok(s.save(),"save synthetic ledger");
+        byte[] plain=DriveSync.snapshot(c);
+        byte[] key=DriveLogic.random(32);
+        byte[] wrapped=DriveLogic.seal(DriveSync.localKey(true),"test-owner",key);
+        ok(Arrays.equals(DriveLogic.open(DriveSync.localKey(false),"test-owner",wrapped),key),"Keystore key survives reload");
+        byte[] file=DriveLogic.encrypt(key,"owner","test",plain);
+        boolean rejected=false;
+        try{DriveLogic.decrypt(key,"foreign","test",file);}catch(DriveLogic.Problem e){rejected=true;}
+        ok(rejected,"reject different account");
+        BackupLogic.Data decoded=DriveLogic.decrypt(DriveLogic.code(DriveLogic.encode(key)),"owner","test",file);
+        s.data=Store.defaults();s.data.put("name","Sebelum");ok(s.save(),"reset test profile");
+        BackupStore.apply(c,s,decoded,true);
+        s.reload();
+        ok("Contoh".equals(s.data.getString("name")),"restore profile");
+        ok(s.data.getJSONObject("dailyBudget").getLong("fund")==2000000,"restore budget");
+        ok("Catatan sintetis".equals(s.data.getJSONObject("journal").getString("2027-01-01")),"restore journal");
+        ok(!DriveSync.prefs(c).getBoolean("restoring",false),"restore flag cleared");
+        BackupStore.rollback(c);
+        ok("Sebelum".equals(new Store(c).data.getString("name")),"rollback restores checkpoint");
+        ok(!DriveSync.sync(c),"local mode skips cloud");
+        DriveSync.prefs(c).edit().putBoolean("active",true).commit();
+        DriveSync.schedule(c,true);
+        DriveSync.changed(c);
+        android.app.job.JobScheduler jobs=c.getSystemService(android.app.job.JobScheduler.class);
+        ok(jobs.getPendingJob(DriveSync.NOW)!=null&&jobs.getPendingJob(DriveSync.DAILY)!=null,"queued both jobs");
+        DriveSync.pause(c);
+        ok(jobs.getPendingJob(DriveSync.NOW)==null&&jobs.getPendingJob(DriveSync.DAILY)==null,"disconnect cancels jobs");
+        open();
+        main(()->{a.openSettings("Data & privasi");return null;});
+        waitForIdleSync();
+        ok(words().contains("Hubungkan Google Drive"),"Drive opt-in visible on Android");
+    }
     private interface Get<T>{T on()throws Exception;}
     private <T> T main(Get<T> g){
         Object[] r=new Object[2];runOnMainSync(()->{try{r[0]=g.on();}catch(Throwable t){r[1]=t;}});

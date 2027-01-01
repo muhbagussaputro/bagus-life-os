@@ -1,4 +1,14 @@
-# Bagus Life OS — v1.10.0
+# Bagus Life OS — v1.11.0 (kandidat uji)
+
+## Cadangan Drive pribadi
+
+Fitur dalam pengujian. Versi publik v1.10.0 masih memakai cadangan lokal. Di versi uji, pilih **Atur → Data & privasi → Hubungkan Google Drive**. Pilih akun dan simpan kode pemulihan 43 karakter di tempat terpisah. Cadangan dienkripsi di HP, lalu dikirim ke ruang aplikasi tersembunyi di akun yang dipilih. Untuk membuka salinan setelah instal ulang, pilih akun yang sama dan masukkan kode. Tanpa kode dan tanpa HP lama, data terenkripsi tidak dapat dipulihkan.
+
+Jika sudah ada salinan, tinjau pratinjau sebelum mengganti data lokal. Pilihan Nanti membiarkan data di HP apa adanya. Draf transaksi dari notifikasi tidak dikirim dan akan terganti saat pemulihan penuh. Simpan dahulu draf penting sebagai transaksi. Setelah pemulihan, periksa kembali izin notifikasi dan alarm.
+
+Pencadangan bersifat opsional. Android menjadwalkan pengiriman sekitar lima menit setelah perubahan terakhir dan memeriksa ulang setiap hari. Jaringan dan penghematan daya bisa menundanya. Lihat waktu sukses terakhir sebelum menghapus aplikasi. Pilihan Putuskan menghentikan pencadangan di HP tanpa menghapus salinan Drive. Hindari menyunting dua HP bersamaan. Bila terjadi konflik, unggahan ditahan.
+
+[Lihat konfigurasi dan uji penerimaan](docs/drive-pengujian.md).
 
 ## Anggaran harian
 
@@ -118,12 +128,12 @@ Pengiriman menggunakan penerusan notifikasi sistem, termasuk pada Wear OS yang t
 
 - Source native Java berada di app/src/main/java/id/alexander/lifeos.
 - Project Gradle dapat dibuka di Android Studio, dengan SDK platform 35 dan AGP 8.7.3. Build Gradle debug/studio menggunakan signature debug berbeda; jangan instal di atas APK rilis tanpa backup.
-- Skrip build-apk.sh membangun APK rilis dengan Android SDK build-tools 35.0.0, Android platform 35, JRE, Eclipse ECJ 3.39.0, zip dan keytool. Set ANDROID_HOME dan ECJ_JAR sesuai lokasi pada mesin.
+- Skrip build-apk.sh membangun APK rilis dengan Gradle 8.9, JDK 17, Android SDK Build Tools 35.0.0 dan platform 35. Atur ANDROID_HOME dan PATH.
 - Folder lokal **private-signing** (tidak masuk Git) memuat private key penandatangan aplikasi personal dan password-nya agar versi berikutnya bisa diperbarui tanpa uninstall. Simpan salinan kunci hanya di penyimpanan privat pemilik; jangan sertakan dalam source bundle publik. Jangan unggah key atau password ke GitHub, baik repository publik maupun privat. APK rilis tidak berisi private key. Jangan mengganti package/signing identity; tingkatkan versionCode untuk update.
-- Format data local JSON schema 1. Penyimpanan melalui SharedPreferences privat. Tidak ada sync cloud, lock biometrik/PIN dalam aplikasi, atau enkripsi ekspor. Internet dipakai untuk updater dan katalog GitHub; tidak ada pengiriman data keuangan maupun notifikasi transaksi. Perlindungan bergantung pada sandbox aplikasi dan kunci perangkat.
+- Format data local JSON schema 1. Penyimpanan melalui SharedPreferences privat. Cadangan Drive opsional dienkripsi. Ekspor JSON manual tidak terenkripsi. Internet dipakai untuk updater dan katalog GitHub; tidak ada pengiriman data keuangan maupun notifikasi transaksi. Perlindungan bergantung pada sandbox aplikasi dan kunci perangkat.
 - Riwayat checklist dihitung berdasarkan definisi rutinitas saat ini; perubahan jadwal atau penghapusan rutinitas dapat mengubah ringkasan historis.
 - Pengingat bergantung pada izin notifikasi dan alarm, pembatasan daya produsen, Do Not Disturb dan force-stop; tanpa izin alarm presisi, waktu mungkin bergeser. Jadwal kembali dipasang saat boot dan perubahan waktu/zona waktu.
-- Tes logika ada di folder tests. Jalankan ketujuh suite sesuai AGENTS.md.
+- Tes logika ada di folder tests. Jalankan delapan suite sesuai AGENTS.md.
 - Arsip pengujian awal: aapt2 link, ECJ compile, D8 dex, zipalign, APK signature v2/v3 valid, 11 pemeriksaan logika lama + 38 pemeriksaan finansial lulus menggunakan notifikasi sintetis. Belum diuji di emulator/HP nyata; tes penerimaan pertama diperlukan.
 
 ## GitHub dan pemeliharaan

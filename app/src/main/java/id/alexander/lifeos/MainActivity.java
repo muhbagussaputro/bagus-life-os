@@ -53,10 +53,12 @@ public class MainActivity extends Activity {
     static final String[] TYPE_KEYS={"income","expense","save","withdraw","transfer"};
 
     static final String[] READINESS={"Rutinitas tidur dan kebersihan stabil","Ibadah dan disiplin harian terjaga","Penghasilan mencukupi kebutuhan pokok","Rencana anggaran rumah tangga","Dana darurat sesuai kebutuhan","Rencana tempat tinggal","Komunikasi & kesiapan emosional","Visi bersama calon pasangan","Rencana pernikahan sesuai kemampuan"};
+    final DriveScreen drive=new DriveScreen(this);
     Store store; LinearLayout root, content; int tab=0; LocalDate habitDay=LocalDate.now(),journalDay=LocalDate.now();
     boolean ready=false, updateBusy=false; TextView heading; static final DateTimeFormatter HUMAN=DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", new Locale("id","ID"));
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        boolean firstInstall=!getSharedPreferences("lifeos",0).contains("data");
         store=new Store(this);Reminders.channel(this);FinanceInbox.channel(this);MealReminders.scheduleAll(this);
         AssetReminder.channel(this);AssetReminder.schedule(this);PriceClient.schedule(this,false);
         if(b!=null){
@@ -71,6 +73,9 @@ public class MainActivity extends Activity {
         File pendingUpdate=UpdateClient.readyFile(this);
         if(pendingUpdate.exists())try{UpdateClient.verify(this,pendingUpdate,null);}catch(Exception e){pendingUpdate.delete();}
         startupUpdateCheck();Inspiration.sync(this,false);
+        if(firstInstall&&b==null&&Intent.ACTION_MAIN.equals(getIntent().getAction()))drive.welcome();
+        drive.selected=b==null?null:b.getString("driveSelected");
+        if(DriveSync.prefs(this).getBoolean("active",false)&&getSystemService(android.app.job.JobScheduler.class).getPendingJob(DriveSync.DAILY)==null)DriveSync.schedule(this,true);
     }
     final SharedPreferences.OnSharedPreferenceChangeListener actions=(prefs,key)->{
         if("enabled".equals(key)&&prefs==FocusService.prefs(this)){
@@ -108,7 +113,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();if(ready){resumeOverlay();store.reload();render();handleLaunch();assets.catchUp();}}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);resetScroll=true;tab=Math.max(0,Math.min(4,i.getIntExtra("tab",0)));habitDay=LocalDate.now();store.reload();render();handleLaunch();}
     void handleLaunch(){Intent i=getIntent();if(i.getBooleanExtra("assets",false)){i.removeExtra("assets");openAssets(AssetScreen.SUMMARY);return;}if(i.getBooleanExtra("routinePanel",false)){i.removeExtra("routinePanel");openSettings("Pengingat rutin");return;}if(Intent.ACTION_SEND.equals(i.getAction())){receiveReceipt(i);return;}if(i.getBooleanExtra("updateCheck",false)){i.removeExtra("updateCheck");openSettings("Pembaruan aplikasi");checkUpdate(true);return;}String draft=i.getStringExtra("draftId");int slot=i.getIntExtra("mealSlot",-1);i.removeExtra("draftId");i.removeExtra("mealSlot");if(draft!=null){JSONObject d=FinanceInbox.draft(this,draft);if(d!=null){tab=2;render();reviewDraft(d);}}else if(slot>=0&&slot<2){tab=2;render();mealEntry(slot);}}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("pendingOverlay",pendingOverlay);b.putInt("tab",tab);b.putBoolean("moneyAssets",moneyAssets);b.putInt("assetTab",assetTab);b.putBoolean("pending",onlyPending);b.putInt("y",scrollPage==null?0:scrollPage.getScrollY());
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("driveSelected",drive.selected);b.putBoolean("pendingOverlay",pendingOverlay);b.putInt("tab",tab);b.putBoolean("moneyAssets",moneyAssets);b.putInt("assetTab",assetTab);b.putBoolean("pending",onlyPending);b.putInt("y",scrollPage==null?0:scrollPage.getScrollY());
         b.putString("panel",expanded);b.putString("habit",habitDay.toString());b.putString("journal",journalDay.toString());}
     int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+0.5f);}
     LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
@@ -1310,7 +1315,7 @@ public class MainActivity extends Activity {
         c=panel("Keuangan & pernikahan",LifeVisuals.WALLET);notice(c,"Saldo awal "+Logic.money(store.data.optLong("opening"))+" · Target nikah "+store.data.optString("weddingDate"));button(c,"Saldo awal",false,()->openingDialog());button(c,"Target keuangan",false,()->goalDialog());button(c,"Kesiapan menikah",false,()->readinessDialog());
         c=panel("Aset & harga",LifeVisuals.COIN);notice(c,"Harga online "+(PriceStore.online(this)?"aktif":"mati")+" · Pengingat ringkasan "+(AssetReminder.every(this).equals("off")?"mati":"aktif")+".");button(c,"Atur harga",false,()->openAssets(AssetScreen.WATCH));button(c,"Atur pengingat",false,()->openAssets(AssetScreen.SUMMARY));
         c=panel("Jadwal tidur",LifeVisuals.MOON);notice(c,store.data.optString("bed")+" → "+store.data.optString("wake"));button(c,"Ubah jadwal",false,()->sleepGoals());
-        c=panel("Data & privasi",LifeVisuals.SETTINGS);notice(c,"Data pribadi tetap disimpan di perangkat. Internet untuk pembaruan aplikasi dan katalog inspirasi melalui GitHub, serta harga aset jika kamu mengaktifkannya. Cadangan JSON tidak terenkripsi; simpan pribadi. Termasuk keuangan, aset, tujuan, riwayat harga, rutinitas, jurnal, tidur, usulan transaksi dan pengaturan makan.");String last=getSharedPreferences("backup_meta",0).getString("lastExport","");if(!last.isEmpty())notice(c,"Backup terakhir: "+last);button(c,"Unduh backup",true,this::backup);button(c,"Impor",false,this::restore);if(BackupStore.hasCheckpoint(this))button(c,"Pulihkan data sebelum impor terakhir",false,()->undoImport());
+        c=panel("Data & privasi",LifeVisuals.SETTINGS);drive.render(c);notice(c,"Data utama tersimpan di HP. Jika diaktifkan, cadangan terenkripsi juga disimpan di Google Drive milikmu. Internet untuk pembaruan aplikasi dan katalog inspirasi melalui GitHub, serta harga aset jika kamu mengaktifkannya. Cadangan JSON tidak terenkripsi; simpan pribadi. Termasuk keuangan, aset, tujuan, riwayat harga, rutinitas, jurnal, tidur, usulan transaksi dan pengaturan makan.");String last=getSharedPreferences("backup_meta",0).getString("lastExport","");if(!last.isEmpty())notice(c,"Backup terakhir: "+last);button(c,"Unduh backup",true,this::backup);button(c,"Impor",false,this::restore);if(BackupStore.hasCheckpoint(this))button(c,"Pulihkan data sebelum impor terakhir",false,()->undoImport());
         priorPanel=expanded;
         notice(content,"Bagus Life OS • versi "+UpdateClient.installed(this)+" · Android 8 ke atas");
     }
@@ -1491,7 +1496,7 @@ public class MainActivity extends Activity {
     void applyBackup(BackupLogic.Data data){try{BackupStore.apply(this,store,data);habitDay=LocalDate.now();journalDay=LocalDate.now();render();show("Data berhasil dipulihkan.");}catch(Exception e){store.reload();render();show(e.getMessage()==null?"Impor gagal.":e.getMessage());}}
     void undoImport(){try{previewRestore(BackupStore.readCheckpoint(this));}catch(Exception e){show("Cadangan pemulihan tidak dapat dibaca.");}}
     @Override protected void onActivityResult(int req,int result,Intent i){
-        super.onActivityResult(req,result,i);if(result!=RESULT_OK||i==null||i.getData()==null)return;Uri u=i.getData();
+        super.onActivityResult(req,result,i);if(drive.result(req,result,i))return;if(result!=RESULT_OK||i==null||i.getData()==null)return;Uri u=i.getData();
         if(req==90){try{byte[] bytes=BackupStore.bytes(BackupStore.snapshot(this,store));try(OutputStream out=getContentResolver().openOutputStream(u,"wt")){if(out==null)throw new IOException();out.write(bytes);out.flush();}getSharedPreferences("backup_meta",0).edit().putString("lastExport",LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm",new Locale("id","ID")))).apply();render();show("Backup data disimpan.");}catch(Exception e){show("Ekspor gagal. Coba lokasi lain.");}}
         if(req==91){try(InputStream in=getContentResolver().openInputStream(u)){previewRestore(BackupStore.read(in));}catch(Exception e){new AlertDialog.Builder(this).setTitle("Backup tidak valid").setMessage("Data lama tidak diubah. "+(e.getMessage()==null?"File tidak dapat dibaca.":e.getMessage())).setPositiveButton("Tutup",null).show();}}
     }

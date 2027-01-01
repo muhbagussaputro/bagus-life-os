@@ -2,12 +2,14 @@ plugins { id 'com.android.application' }
 android {
     namespace 'id.alexander.lifeos'
     compileSdk 35
+    testBuildType project.findProperty("instrumentBuild") ?: "debug"
+    buildToolsVersion "35.0.0"
     defaultConfig {
         applicationId 'id.alexander.lifeos'
         minSdk 26
         targetSdk 35
-        versionCode 15
-        versionName '1.10.0'
+        versionCode 16
+        versionName '1.11.0'
         testInstrumentationRunner 'id.alexander.lifeos.AssetDeviceTest'
     }
     compileOptions {
@@ -25,3 +27,4 @@ android {
         }
     }
 }
+dependencies { implementation 'com.google.android.gms:play-services-auth:21.5.0' }

@@ -43,6 +43,7 @@ Akar Java berada di [app/src/main/java/id/alexander/lifeos](app/src/main/java/id
 | Buku aset dan tujuan | AssetLogic.java | record, cancel, reserve, guard, validate, biaya rata-rata tertimbang, kaitan kas lewat kolom `asset` |
 | Harga | PriceLogic.java, PriceStore.java, PriceClient.java, PriceJob.java | parse, BOUNDS, extreme, store, refresh, Retry-After, titik per hari WIB |
 | Layar aset dan pengingat privat | AssetScreen.java, AssetChart.java, AssetReminder.java | formulir, samaran nominal, celah grafik, teks notifikasi |
+| Drive opsional | DriveLogic.java, DriveApi.java, DriveScreen.java, DriveSync.java, DriveJob.java, LifeApplication.java | Baca [panduan uji](docs/drive-pengujian.md). Uji dua akun di perangkat Google sebelum rilis. |
 | Cadangan | BackupLogic.java, BackupStore.java, Store.java | CORE, validasi versi lama, pratinjau, pemulihan sebelum impor |
 | Jurnal, kutipan dan tren | Growth.java, Inspiration.java, app/src/main/assets/inspirasi.txt | katalog lokal dan daring, evaluasi 7/30/90/365 hari |
 | Pembaruan | UpdateLogic.java, UpdateClient.java, UpdateJob.java, UpdateApkProvider.java | rilis stabil, URL, versi, digest, paket, sertifikat |
@@ -75,14 +76,14 @@ set -euo pipefail
 mkdir -p build/check
 curl -fsSL https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o build/check/json.jar
 D=app/src/main/java/id/alexander/lifeos
-javac -encoding UTF-8 -cp build/check/json.jar -d build/check "$D"/{Logic,FinanceLogic,UpdateLogic,BackupLogic,Growth,AssetLogic,PriceLogic}.java tests/*Test.java
-for t in Logic Finance Update Backup Growth Asset Price; do
+javac -encoding UTF-8 -cp build/check/json.jar -d build/check "$D"/{Logic,FinanceLogic,UpdateLogic,BackupLogic,Growth,AssetLogic,PriceLogic,DriveLogic,DriveApi}.java tests/*Test.java
+for t in Logic Finance Update Backup Growth Asset Price Drive; do
   java -cp build/check:build/check/json.jar "id.alexander.lifeos.${t}Test" | tail -1
 done
 gradle --no-daemon :app:assembleDebug
 ```
 
-- Tes JVM mencakup Logic, Finance, Update, Backup, Growth, Asset dan Price. Tugas Gradle testDebugUnitTest kosong; suite dijalankan dengan perintah di atas. Catat jumlah lulus per suite. Jika menambah kelas logika atau suite baru, sesuaikan daftar kompilasi dan CI. APK debug hanya untuk lingkungan uji terpisah.
+- Tes JVM mencakup Logic, Finance, Update, Backup, Growth, Asset, Price dan Drive. Tugas Gradle testDebugUnitTest kosong; suite dijalankan dengan perintah di atas. Catat jumlah lulus per suite. Jika menambah kelas logika atau suite baru, sesuaikan daftar kompilasi dan CI. APK debug hanya untuk lingkungan uji terpisah.
 - Uji layar aset otomatis ada di app/src/androidTest. Hanya berjalan di emulator dan **menimpa data aplikasi di emulator itu**. Pasang debug dan androidTest, lalu jalankan `adb shell am instrument -w -e step seed id.alexander.lifeos.test/id.alexander.lifeos.AssetDeviceTest`, dilanjutkan `ui`, `kept` (setelah force-stop), `live`, `midnight` (setelah jam emulator melewati tengah malam WIB), `offline`, `big`, `chart`.
 - `gradle :app:assembleUji` membuat aplikasi terpisah “Life OS Uji” (`id.alexander.lifeos.uji`) dengan data kosong sendiri. Pakai ini untuk mencoba di HP pemilik tanpa menyentuh aplikasi utama.
 - Uji perangkat sesuai area yang berubah. Minimal cek upgrade tanpa uninstall, saldo dan jurnal tetap, pemulihan data uji, izin ditolak dan diizinkan, serta tampilan di layar kecil. Untuk pop-up, coba simulasi, pengingat lewat waktu, layar mati lalu dibuka, Jeda, Ya, Tidak, restart dan matikan layanan. Bedakan simulasi di aplikasi dari pengujian overlay di atas aplikasi lain.
@@ -92,7 +93,7 @@ gradle --no-daemon :app:assembleDebug
 
 1. Gunakan akun GitHub pemilik yang terhubung dan repo `muhbagussaputro/bagus-life-os`. Periksa kembali branch dan SHA terbaru. Jika ada perubahan baru, gabungkan dengan hati-hati. Gunakan push normal, tanpa force. Jangan menempel kredensial di URL. Ikuti izin publikasi dalam tugas yang berjalan.
 2. Pertahankan `id.alexander.lifeos`. Untuk rilis aplikasi, naikkan versionCode melebihi semua kode sebelumnya dan gunakan versionName X.Y.Z yang lebih tinggi. Selaraskan Gradle, manifest, nama output build-apk.sh, README dan CHANGELOG. Dokumentasi saja tidak memerlukan rilis APK.
-3. Build rilis menggunakan SDK lokal, ECJ 3.39.0, Java dan zip. Siapkan ANDROID_HOME, ECJ_JAR dan bahan signing lama secara privat seperti yang diminta build-apk.sh. Jangan menyalakan shell tracing. Jalankan hanya jika kunci asli tersedia.
+3. Build rilis menggunakan SDK lokal, Gradle 8.9 dan JDK 17 agar dependensi Google ikut dikemas. Siapkan ANDROID_HOME, PATH dan bahan signing lama secara privat seperti yang diminta build-apk.sh. Jangan menyalakan shell tracing. Jalankan hanya jika kunci asli tersedia.
 
 ```bash
 set -euo pipefail
