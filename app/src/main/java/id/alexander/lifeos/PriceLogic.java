@@ -28,7 +28,8 @@ final class PriceLogic {
     static final long MANUAL_GAP=60_000L,AUTO_GAP=15*60_000L,PAIRS_AGE=30L*86400_000L;
 
     static int index(String key){for(int i=0;i<SOURCES.length;i++)if(SOURCES[i].equals(key))return i;throw new IllegalArgumentException(key);}
-    static boolean allowed(String url){return URL_PAIRS.equals(url)||Arrays.asList(URLS).contains(url);}
+    // Public releases accept manual BTC prices only. Keep parsing support for fixtures, not network access.
+    static boolean allowed(String url){return URLS[1].equals(url)||URLS[2].equals(url);}
     /** Links the user can open. No holdings are ever added to them. */
     static final String LINK_BTC="https://indodax.com/market/BTCIDR",
         LINK_GOLD="https://www.tradingview.com/symbols/XAUUSD/",LINK_BUYBACK="https://www.logammulia.com/id/sell/gold";

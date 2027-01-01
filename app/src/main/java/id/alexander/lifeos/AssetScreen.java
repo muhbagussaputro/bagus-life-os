@@ -430,7 +430,7 @@ final class AssetScreen {
         }
         LinearLayout b=a.tile(s.body);a.gap(b,8);
         a.add(b,a.txt("Dasar harga: "+(basis.equals("auto")?"acuan online":"manual"),15,MainActivity.WHITE,true));a.gap(b,3);a.notice(b,price(q,i));
-        if(basis.equals("auto")&&i==AssetLogic.BTC&&!x.loc.equals("indodax"))a.notice(b,"Harga INDODAX dipakai sebagai referensi eksternal untuk aset di "+AssetLogic.locName(d,x.loc)+".");
+
         if(i.auto.equals("gold")&&basis.equals("auto"))a.notice(b,"Spot emas murni, bukan harga jual kembali batangan, perhiasan atau tabungan emas.");
         if(!i.auto.isEmpty()){
             PriceLogic.Quote cmp=PriceLogic.latest(p,i,basis.equals("auto")?"manual":"auto");
@@ -591,10 +591,12 @@ final class AssetScreen {
         a.notice(c,on?"Diperiksa sekitar pukul 08.00 WIB. Android bisa menundanya, dan jadwal yang terlewat dikejar saat aplikasi dibuka.":"Mati. Tidak ada permintaan harga ke internet.");
         a.button(c,on?"Matikan":"Aktifkan harga online",!on,()->{
             if(on){PriceStore.online(a,false);a.render();a.show("Harga online mati.");return;}
-            a.confirm("Aktifkan harga online?","Aplikasi meminta harga BTC, emas dan kurs dari INDODAX, Gold API dan Frankfurter lewat HTTPS. Penyedia bisa melihat alamat IP dan simbol yang diminta. Saldo, jumlah aset, tujuan dan catatan tidak dikirim.",()->{PriceStore.online(a,true);a.render();run(true);});
+            a.confirm("Aktifkan harga online?","Aplikasi meminta harga emas dan kurs dari Gold API dan Frankfurter lewat HTTPS. Harga Bitcoin dicatat manual. Penyedia bisa melihat alamat IP dan simbol yang diminta. Saldo, jumlah aset, tujuan dan catatan tidak dikirim.",()->{PriceStore.online(a,true);a.render();run(true);});
         });
+        a.notice(c,"Harga Bitcoin dicatat manual melalui Pantauan atau detail aset.");
         for(int i=0;i<PriceLogic.SOURCES.length;i++){
-            String k=PriceLogic.SOURCES[i];JSONObject s=PriceLogic.status(p,k);CheckBox b=new CheckBox(a);b.setText(PriceLogic.NAMES[i]);b.setTextColor(MainActivity.WHITE);b.setMinHeight(a.dp(48));
+            String k=PriceLogic.SOURCES[i];if(k.equals(PriceLogic.B))continue;
+            JSONObject s=PriceLogic.status(p,k);CheckBox b=new CheckBox(a);b.setText(PriceLogic.NAMES[i]);b.setTextColor(MainActivity.WHITE);b.setMinHeight(a.dp(48));
             b.setButtonTintList(android.content.res.ColorStateList.valueOf(MainActivity.MINT));b.setChecked(!off.contains(k));b.setEnabled(on);
             b.setOnCheckedChangeListener((v,x)->{PriceStore.source(a,k,x);a.render();if(x)catchUp();});a.add(c,b);
             if(on&&s.has("error")){

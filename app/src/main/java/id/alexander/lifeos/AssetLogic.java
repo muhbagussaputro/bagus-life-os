@@ -114,7 +114,7 @@ final class AssetLogic {
             this.id=id;this.cls=cls;this.name=name;this.unit=unit;this.scale=scale;this.auto=auto;
         }
     }
-    static final Inst BTC=new Inst("btc","crypto","Bitcoin","BTC",8,"btc");
+    static final Inst BTC=new Inst("btc","crypto","Bitcoin","BTC",8,"");
     static final Inst GOLD=new Inst("gold","gold","Emas","g",4,"gold");
     static List<Inst> insts(JSONObject data){
         List<Inst> out=new ArrayList<>();out.add(BTC);out.add(GOLD);
@@ -170,7 +170,7 @@ final class AssetLogic {
         if(i==null||i.auto.isEmpty())return "manual";
         JSONObject b=root(data).optJSONObject("basis");
         String saved=b==null?"":b.optString(key);
-        return saved.isEmpty()?(i==BTC||i==GOLD?"auto":"manual"):saved;
+        return saved.isEmpty()?(i==GOLD?"auto":"manual"):saved;
     }
     static JSONObject setBasis(JSONObject source,String key,String value)throws Exception{
         if(!value.equals("auto")&&!value.equals("manual"))throw new Exception("Dasar harga tidak dikenal.");

@@ -181,8 +181,8 @@ public class AssetDeviceTest extends Instrumentation {
     }
     private void live()throws Exception{
         PriceStore.prefs(ctx()).edit().putBoolean("online",true).commit();JSONObject ledger=data();String rowsBefore=ledger.toString();refresh();JSONObject p=PriceStore.read(ctx());
-        for(int i=0;i<3;i++)log.append(PriceLogic.NAMES[i]).append(" ").append(PriceLogic.last(p,PriceLogic.SOURCES[i])).append(" ").append(PriceLogic.status(p,PriceLogic.SOURCES[i])).append('\n');
-        for(String k:PriceLogic.SOURCES)ok(PriceLogic.last(p,k)!=null&&!PriceLogic.status(p,k).has("error"),"harga nyata "+k);
+        for(String k:new String[]{PriceLogic.X,PriceLogic.F})ok(PriceLogic.last(p,k)!=null&&!PriceLogic.status(p,k).has("error"),"harga nyata "+k);
+        ok(PriceLogic.last(p,PriceLogic.B)==null,"harga Bitcoin tidak ditarik");
         ok(data().toString().equals(rowsBefore),"penyegaran tidak mengubah buku kas");
         ok(ctx().getSystemService(android.app.job.JobScheduler.class)!=null,"penjadwal tersedia");PriceClient.schedule(ctx(),true);
         android.app.job.JobInfo j=ctx().getSystemService(android.app.job.JobScheduler.class).getPendingJob(PriceClient.JOB);ok(j!=null&&j.isPersisted()&&j.getMinLatencyMillis()<=86400000L,"pekerjaan harian terjadwal");
@@ -193,25 +193,27 @@ public class AssetDeviceTest extends Instrumentation {
     private int asked(){return PriceLogic.status(PriceStore.read(ctx()),PriceLogic.X).optInt("count");}
     /** Run after moving the emulator clock past midnight in Jakarta. */
     private void midnight()throws Exception{
-        JSONObject b=PriceStore.read(ctx());String day=AssetLogic.wib(Instant.now()).toString();ok(!b.getJSONObject("series").getJSONObject("btc").has(day),"hari WIB berganti");
-        ok(PriceClient.due(ctx(),data()),"pemeriksaan hari baru dikejar");refresh();JSONObject p=PriceStore.read(ctx()),s=p.getJSONObject("series").getJSONObject("btc");
-        String old=PriceLogic.last(b,"btc").getString("v");ok(s.length()==b.getJSONObject("series").getJSONObject("btc").length()+1&&s.has(day)&&s.toString().contains(old),"titik kemarin tetap, titik baru bertambah");
+        String source=PriceLogic.X;
+        JSONObject b=PriceStore.read(ctx());String day=AssetLogic.wib(Instant.now()).toString();ok(!b.getJSONObject("series").getJSONObject(source).has(day),"hari WIB berganti");
+        ok(PriceClient.due(ctx(),data()),"pemeriksaan hari baru dikejar");refresh();JSONObject p=PriceStore.read(ctx()),s=p.getJSONObject("series").getJSONObject(source);
+        String old=PriceLogic.last(b,source).getString("v");ok(s.length()==b.getJSONObject("series").getJSONObject(source).length()+1&&s.has(day)&&s.toString().contains(old),"titik kemarin tetap, titik baru bertambah");
     }
     private void offline()throws Exception{
         PriceStore.prefs(ctx()).edit().putBoolean("online",true).commit();JSONObject b=PriceStore.read(ctx());refresh();JSONObject p=PriceStore.read(ctx());
-        for(String k:PriceLogic.SOURCES)ok(PriceLogic.status(p,k).has("error")&&String.valueOf(PriceLogic.last(p,k)).equals(String.valueOf(PriceLogic.last(b,k))),"luring: harga dan tanggal lama tetap untuk "+k);
+        for(String k:new String[]{PriceLogic.X,PriceLogic.F})ok(PriceLogic.status(p,k).has("error")&&String.valueOf(PriceLogic.last(p,k)).equals(String.valueOf(PriceLogic.last(b,k))),"luring: harga dan tanggal lama tetap untuk "+k);
         open();tap("Uang");tap("Aset");tap("Pantauan");ok(has("Terakhir gagal"),"kegagalan terlihat per sumber");shot("luring");
     }
-    /** Twenty days of BTC with a two-day gap. */
+    /** Twenty days of BTC with manual prices and stretches estimated from earlier values. */
     private void chart()throws Exception{
         seed();Instant now=Instant.now();LocalDate today=AssetLogic.wib(now),first=today.minusDays(19);JSONObject d=data(),p=new JSONObject();
         JSONObject buy=new JSONObject().put("id","c1").put("kind","buy").put("inst","btc").put("loc","wallet").put("qty","0.001").put("gross",880000).put("fee",2000).put("day",first.toString()).put("at",first.atTime(12,0).atZone(AssetLogic.WIB).toInstant().toString()).put("note","").put("account",BRI);
         d=AssetLogic.record(d,buy,false,new AssetLogic.Options(),now);ctx().getSharedPreferences("lifeos",0).edit().putString("data",d.toString()).commit();
-        for(int i=2;i<20;i++){if(i==9||i==10)continue;Instant t=i==19?now:first.plusDays(i).atTime(8,0).atZone(AssetLogic.WIB).toInstant();PriceLogic.store(p,"btc",new PriceLogic.Obs(BigDecimal.valueOf(880000000L+(long)(Math.sin(i/3.0)*30000000)+i*1500000L),t),t);}
+        for(int i=2;i<20;i++){if(i==9||i==10)continue;Instant t=i==19?now:first.plusDays(i).atTime(8,0).atZone(AssetLogic.WIB).toInstant();p=PriceLogic.manual(p,"btc",BigDecimal.valueOf(880000000L+(long)(Math.sin(i/3.0)*30000000)+i*1500000L),"Harga manual",first.plusDays(i),t);}
         PriceStore.write(ctx(),p);open();tap("Uang");tap("Aset");ok(has("Nilai investasi")||has("Belum bisa dipisahkan"),"ringkasan hasil");main(()->{a.scrollPage.scrollTo(0,a.dp(430));return null;});shot("hasil");
         tap("Bitcoin · ");main(()->{for(View v:top())if(v instanceof ScrollView)((ScrollView)v).scrollTo(0,a.dp(330));return null;});shot("grafik");
-        ok(has("Titik pertama "+first.plusDays(2).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy",new Locale("id","ID"))))&&has("referensi eksternal"),"tanggal titik pertama dan label referensi eksternal");
-        ok(AssetLogic.history(data(),p,"btc|wallet",null,today).size()==16,"celah tidak diisi");
+        ok(has("Titik pertama "+first.plusDays(2).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy",new Locale("id","ID"))))&&has("Dasar harga: manual"),"tanggal titik pertama dan harga manual");
+        List<AssetLogic.Point> points=AssetLogic.history(data(),p,"btc|wallet",null,today);
+        ok(points.size()==18&&points.stream().filter(x->x.estimated).count()==2,"hari tanpa input ditandai sebagai perkiraan");
     }
     private void big()throws Exception{
         open();shot("besar-beranda");tap("Uang");tap("Aset");shot("besar-ringkasan");sizes("Ringkasan huruf besar");tap("Tujuan");shot("besar-tujuan");sizes("Tujuan huruf besar");tap("Pantauan");sizes("Pantauan huruf besar");tap("Ringkasan");tap("+ Tambah");tap("Beli. ");shot("besar-beli");sizes("Form huruf besar");tap("Tutup");

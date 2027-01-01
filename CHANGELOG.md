@@ -6,6 +6,16 @@ Baca entri pertama untuk melanjutkan pekerjaan. Baris dokumentasi tidak mengubah
 
 <!-- catatan-terbaru -->
 
+## 2027-01-01 · v1.9.0 · kode 13 · Kandidat publik: harga BTC manual
+
+- **Permintaan** — Terbitkan v1.9.0 setelah verifikasi tanda tangan dan upgrade dari v1.8.0.
+- **Hasil dan cara pakai** — Catat harga Bitcoin secara manual di **Uang → Aset → Pantauan** atau detail aset. Unduhan harga BTC dari INDODAX dinonaktifkan; emas dan kurs online tetap opsional. Fitur pencatatan dan penilaian aset tetap tersedia.
+- **Berkas** — `README.md`, `app/src/main/java/id/alexander/lifeos/AssetLogic.java`, `app/src/main/java/id/alexander/lifeos/AssetScreen.java`, `app/src/main/java/id/alexander/lifeos/PriceClient.java`, `app/src/main/java/id/alexander/lifeos/PriceLogic.java`, `app/src/androidTest/java/id/alexander/lifeos/AssetDeviceTest.java`, `tests/PriceTest.java`.
+- **Data dan izin** — Tidak ada izin atau perubahan skema baru. Harga manual dan buku kas tetap lokal. Aplikasi tidak menarik atau menampilkan kutipan otomatis dari INDODAX, karena izin penayangan belum terverifikasi.
+- **Pengujian** — 916 tes JVM lulus, termasuk pemblokiran kedua endpoint INDODAX, harga manual BTC, sumber emas dan kurs, serta pergantian hari WIB. Build release dan verifikasi v2/v3 lulus dengan sertifikat yang sama seperti APK resmi v1.8.0. Upgrade di emulator Android 9 tanpa uninstall mempertahankan semua 14 bidang data uji setelah dua pembukaan. Belum diuji di HP fisik.
+- **Distribusi** — Belum tayang pada saat commit kandidat. Paket `id.alexander.lifeos` tetap sama, kode versi 13.
+- **Sisa pekerjaan** — Verifikasi aset publik dan catat hasil rilis. CI GitHub dan pengujian HP fisik dilaporkan terpisah.
+
 ## 2026-12-30 · v1.9.0 · kode 13 · Tabungan dan aset · M0 sampai M3 (rilis tertunda)
 
 - **Permintaan** — Kerjakan M0 sampai M3 dari spesifikasi Tabungan & Aset: buku aset lokal, harga BTC dan emas harian, aset manual, alokasi tujuan, pantauan dan pengingat privat. Data lama harus tetap aman. Analisis teknikal, perdagangan, server dan M4 ditunda.
