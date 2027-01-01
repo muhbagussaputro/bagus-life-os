@@ -116,6 +116,45 @@ public class LogicTest {
             check(another.pause()==Logic.CheckIn.Result.PAUSE,"snooze closes without a check mark");
             check(another.finish(1000)==Logic.CheckIn.Result.IGNORE,"no completion after snooze");
         }
+        {
+            LocalDate jan=LocalDate.of(2027,1,1);
+            JSONObject cfg=new JSONObject().put("fund",2000000).put("fixed",0).put("day",0).put("cap",false)
+                .put("start","2027-01-01").put("end","2027-01-29").put("reserves",new JSONObject());
+            JSONArray rowsBudget=new JSONArray().put(tx("expense",100000,jan.toString()));
+            Logic.Budget budgetResult=new Logic.Budget(cfg,rowsBudget,jan,0,0);
+            check(budgetResult.limit==68965&&budgetResult.todayLeft==-31035&&budgetResult.remaining==1900000&&budgetResult.tomorrow==67857,"daily budget overspend");
+            rowsBudget.put(tx("transfer",300000,jan.toString())).put(tx("income",100000,jan.toString())).put(tx("asset_buy",500000,jan.toString()));
+            check(new Logic.Budget(cfg,rowsBudget,jan,0,0).spent==100000,"non consumption excluded");
+            rowsBudget.put(tx("expense",50000,"2027-01-02"));
+            budgetResult=new Logic.Budget(cfg,rowsBudget,jan.plusDays(1),0,0);
+            check(budgetResult.todayLeft==17857&&budgetResult.tomorrow==68518,"next day");
+            rowsBudget.getJSONObject(0).put("amount",60000);
+            check(new Logic.Budget(cfg,rowsBudget,jan,0,0).tomorrow==69285,"edit reflected");
+            check(new Logic.Budget(cfg,rowsBudget,jan,0,40000).tomorrow==67857&&rowsBudget.length()==5,"preview without save");
+            check(new Logic.Budget(cfg,rowsBudget,jan.plusDays(28),0,0).tomorrow==null,"last day");
+            rejects(()->new Logic.Budget(cfg,rowsBudget,jan.plusDays(29),0,0),"expired period");
+            cfg.put("cap",true);
+            check(new Logic.Budget(cfg,rowsBudget,jan,230000,0).limit==10000,"cash cap");
+            cfg.put("cap",false).put("day",31);
+            budgetResult=new Logic.Budget(cfg,new JSONArray(),LocalDate.of(2027,2,28),0,0);
+            check(budgetResult.days==31&&budgetResult.end.toString().equals("2027-03-30"),"short month restores payday");
+            check(new Logic.Budget(cfg,new JSONArray(),LocalDate.of(2028,2,29),0,0).days==31,"leap payday");
+            cfg.put("day",0).getJSONObject("reserves").put("Kos",800000).put("Laundry",120000);
+            JSONArray bills=new JSONArray().put(tx("expense",800000,jan.toString()).put("category","Kos"));
+            budgetResult=new Logic.Budget(cfg,bills,jan,0,0);
+            check(budgetResult.limit==37241&&budgetResult.held==120000&&budgetResult.spent==0,"protected payment");
+            bills.put(tx("expense",35000,"2027-01-02").put("category","Laundry"));
+            bills.put(tx("expense",110000,"2027-01-01").put("category","Laundry"));
+            budgetResult=new Logic.Budget(cfg,bills,jan.plusDays(1),0,0);
+            check(budgetResult.spent==25000&&budgetResult.held==0,"unsorted bills overflow");
+            check(new Logic.Budget(cfg,bills,jan,0,1200000).remaining==-120000,"negative remaining");
+            cfg.put("fixed",2000000);
+            rejects(()->Logic.Budget.validate(cfg),"reserve overflow rejected");
+            java.math.BigDecimal cost=new java.math.BigDecimal("1000000000");
+            check(AssetLogic.changePercent(new java.math.BigDecimal("850000000"),cost).equals("-15%"),"portfolio loss");
+            check(AssetLogic.changePercent(new java.math.BigDecimal("1123450000"),cost).equals("12,35%"),"portfolio gain");
+            check(AssetLogic.changePercent(cost,java.math.BigDecimal.ZERO).isEmpty(),"no invalid percentage");
+        }
         System.out.println("TOTAL "+count+" passed");
     }
 }
