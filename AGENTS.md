@@ -106,7 +106,7 @@ APK="${APK_OUT:-build/Bagus-Life-OS-v$V.apk}"
 sha256sum "$APK"
 ```
 
-   Sebelum merilis versi dengan harga online, periksa lagi ketentuan ketiga penyedia. Per 30 Desember 2026, dokumentasi publik INDODAX tidak memuat izin tertulis untuk menampilkan data ke publik. Minta kepastian dahulu, atau rilis dengan sumber BTC tetap manual.
+   Periksa ketentuan penyedia harga sebelum menambah sumber. Sejak v1.9.1, sumber BTC harian adalah [Currency API](https://github.com/fawazahmed0/exchange-api) (repositori CC0; jsDelivr dan mirror resmi Cloudflare). Tidak ada panggilan API INDODAX. Labeli data BTC sebagai acuan harian dan pertahankan harga manual.
 
 4. Periksa tanda tangan v2/v3, nama paket, kode versi dan sertifikat. SHA-256 sertifikat rilis yang sudah diverifikasi pada v1.8.0 adalah `33367be9e4a27af652a4209ed5d67a9235c6fb855a35f7237f08452e29085ee4`. Hash APK berubah tiap build. Jangan memakai kunci baru untuk menggantikan sertifikat lama.
 5. Pastikan sumber yang diuji sama dengan commit target. Buat GitHub Release stabil bertag `vX.Y.Z`, tandai Latest dan unggah satu APK bernama persis `Bagus-Life-OS-vX.Y.Z.apk` dengan ukuran maksimal 50 MiB. Letakkan petunjuk penting dalam 1.500 karakter pertama catatan rilis. Pastikan pemilik menyetujui publikasi sesuai konteks tugas.

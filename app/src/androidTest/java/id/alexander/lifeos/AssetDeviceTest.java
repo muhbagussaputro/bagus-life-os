@@ -181,8 +181,8 @@ public class AssetDeviceTest extends Instrumentation {
     }
     private void live()throws Exception{
         PriceStore.prefs(ctx()).edit().putBoolean("online",true).commit();JSONObject ledger=data();String rowsBefore=ledger.toString();refresh();JSONObject p=PriceStore.read(ctx());
-        for(String k:new String[]{PriceLogic.X,PriceLogic.F})ok(PriceLogic.last(p,k)!=null&&!PriceLogic.status(p,k).has("error"),"harga nyata "+k);
-        ok(PriceLogic.last(p,PriceLogic.B)==null,"harga Bitcoin tidak ditarik");
+        for(String k:PriceLogic.SOURCES)ok(PriceLogic.last(p,k)!=null&&!PriceLogic.status(p,k).has("error"),"harga nyata "+k);
+        ok(PriceLogic.latest(p,AssetLogic.BTC,"auto").kind.equals("Acuan harian"),"Bitcoin adalah acuan harian");
         ok(data().toString().equals(rowsBefore),"penyegaran tidak mengubah buku kas");
         ok(ctx().getSystemService(android.app.job.JobScheduler.class)!=null,"penjadwal tersedia");PriceClient.schedule(ctx(),true);
         android.app.job.JobInfo j=ctx().getSystemService(android.app.job.JobScheduler.class).getPendingJob(PriceClient.JOB);ok(j!=null&&j.isPersisted()&&j.getMinLatencyMillis()<=86400000L,"pekerjaan harian terjadwal");
@@ -200,14 +200,14 @@ public class AssetDeviceTest extends Instrumentation {
     }
     private void offline()throws Exception{
         PriceStore.prefs(ctx()).edit().putBoolean("online",true).commit();JSONObject b=PriceStore.read(ctx());refresh();JSONObject p=PriceStore.read(ctx());
-        for(String k:new String[]{PriceLogic.X,PriceLogic.F})ok(PriceLogic.status(p,k).has("error")&&String.valueOf(PriceLogic.last(p,k)).equals(String.valueOf(PriceLogic.last(b,k))),"luring: harga dan tanggal lama tetap untuk "+k);
+        for(String k:PriceLogic.SOURCES)ok(PriceLogic.status(p,k).has("error")&&String.valueOf(PriceLogic.last(p,k)).equals(String.valueOf(PriceLogic.last(b,k))),"luring: harga dan tanggal lama tetap untuk "+k);
         open();tap("Uang");tap("Aset");tap("Pantauan");ok(has("Terakhir gagal"),"kegagalan terlihat per sumber");shot("luring");
     }
     /** Twenty days of BTC with manual prices and stretches estimated from earlier values. */
     private void chart()throws Exception{
         seed();Instant now=Instant.now();LocalDate today=AssetLogic.wib(now),first=today.minusDays(19);JSONObject d=data(),p=new JSONObject();
         JSONObject buy=new JSONObject().put("id","c1").put("kind","buy").put("inst","btc").put("loc","wallet").put("qty","0.001").put("gross",880000).put("fee",2000).put("day",first.toString()).put("at",first.atTime(12,0).atZone(AssetLogic.WIB).toInstant().toString()).put("note","").put("account",BRI);
-        d=AssetLogic.record(d,buy,false,new AssetLogic.Options(),now);ctx().getSharedPreferences("lifeos",0).edit().putString("data",d.toString()).commit();
+        d=AssetLogic.setBasis(AssetLogic.record(d,buy,false,new AssetLogic.Options(),now),"btc|wallet","manual");ctx().getSharedPreferences("lifeos",0).edit().putString("data",d.toString()).commit();
         for(int i=2;i<20;i++){if(i==9||i==10)continue;Instant t=i==19?now:first.plusDays(i).atTime(8,0).atZone(AssetLogic.WIB).toInstant();p=PriceLogic.manual(p,"btc",BigDecimal.valueOf(880000000L+(long)(Math.sin(i/3.0)*30000000)+i*1500000L),"Harga manual",first.plusDays(i),t);}
         PriceStore.write(ctx(),p);open();tap("Uang");tap("Aset");ok(has("Nilai investasi")||has("Belum bisa dipisahkan"),"ringkasan hasil");main(()->{a.scrollPage.scrollTo(0,a.dp(430));return null;});shot("hasil");
         tap("Bitcoin · ");main(()->{for(View v:top())if(v instanceof ScrollView)((ScrollView)v).scrollTo(0,a.dp(330));return null;});shot("grafik");

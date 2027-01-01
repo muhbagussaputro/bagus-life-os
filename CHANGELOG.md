@@ -6,6 +6,16 @@ Baca entri pertama untuk melanjutkan pekerjaan. Baris dokumentasi tidak mengubah
 
 <!-- catatan-terbaru -->
 
+## 2027-01-01 · v1.9.1 · kode 14 · Acuan harian Bitcoin dalam rupiah
+
+- **Permintaan** — Ganti sumber harga Bitcoin agar harga online tersedia kembali tanpa INDODAX.
+- **Hasil dan cara pakai** — Pilih **Uang → Aset → Pantauan → Aktifkan harga online**. Currency API menyediakan BTC/IDR harian, bukan harga real-time. Aplikasi mencoba mirror resmi bila sumber utama gagal. Harga manual tetap tersedia; emas dan kurs tidak berubah.
+- **Berkas** — `AGENTS.md`, `README.md`, `app/build.gradle`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/id/alexander/lifeos/AssetLogic.java`, `app/src/main/java/id/alexander/lifeos/AssetScreen.java`, `app/src/main/java/id/alexander/lifeos/PriceClient.java`, `app/src/main/java/id/alexander/lifeos/PriceLogic.java`, `app/src/androidTest/java/id/alexander/lifeos/AssetDeviceTest.java`, `build-apk.sh`, `tests/PriceTest.java`.
+- **Data dan izin** — Tetap tanpa izin Android baru atau API key. Tidak mengirim saldo, jumlah aset, atau catatan. Pertahankan harga manual serta tanggal acuan; jangan tampilkan kutipan lama INDODAX dengan nama penyedia baru.
+- **Pengujian** — Cek respons asli kedua URL, tes JVM termasuk fallback, validasi tanggal dan penolakan harga lama, tanda tangan rilis, serta upgrade dari APK publik sebelumnya.
+- **Distribusi** — Kandidat v1.9.1 menggunakan nama paket lama dan kode versi 14.
+- **Sisa pekerjaan** — Uji di HP fisik dan catat verifikasi APK publik.
+
 ## 2027-01-01 · v1.9.0 · kode 13 · Rilis publik: harga BTC manual
 
 - **Permintaan** — Terbitkan v1.9.0 setelah verifikasi tanda tangan dan upgrade dari v1.8.0.

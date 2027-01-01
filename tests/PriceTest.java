@@ -11,8 +11,7 @@ public class PriceTest {
     static int count=0;
     static void ok(boolean v,String title){if(!v)throw new AssertionError(title);System.out.println("PASS "+title);count++;}
     static BigDecimal n(String s){return new BigDecimal(s);}
-    static final String PAIRS="[{\"id\":\"ethidr\"},{\"id\":\"btcidr\",\"base_currency\":\"idr\",\"traded_currency\":\"btc\",\"is_maintenance\":0,\"is_market_suspended\":0}]";
-    static String btc(String last,long t){return "{\"ticker\":{\"last\":\""+last+"\",\"server_time\":"+t+",\"vol_btc\":\"1\",\"vol_idr\":\"2\"}}";}
+    static String btc(String last,String date){return "{\"date\":\""+date+"\",\"btc\":{\"idr\":\""+last+"\"}}";}
     static String xau(String v,String t){return "{\"currency\":\"USD\",\"symbol\":\"XAU\",\"price\":"+v+",\"updatedAt\":\""+t+"\"}";}
     static String fx(String v,String d){return "{\"date\":\""+d+"\",\"base\":\"USD\",\"quote\":\"IDR\",\"rate\":"+v+"}";}
     static Instant now=Instant.parse("2026-12-30T02:00:00Z");
@@ -26,26 +25,33 @@ public class PriceTest {
 
     public static void main(String[] a)throws Exception{
         ok(PriceLogic.gram(n("3110.34768"),n("16000")).compareTo(n("1600000"))==0,"3.110,34768 USD × 16.000 = Rp1.600.000 per gram");
-        long t=now.getEpochSecond()-1;
-        ok(PriceLogic.parse("btc",btc("900000000",t),now).eff.equals("2026-12-30T01:59:59Z")&&PriceLogic.parse("btc",btc("900000000",t*1000),now).eff.equals("2026-12-30T01:59:59Z"),"server time in seconds or milliseconds");
+        if(a.length>0){for(String file:a){Obs o=PriceLogic.parse("btc",new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(file)),java.nio.charset.StandardCharsets.UTF_8),Instant.now());System.out.println("Provider response parsed: "+o.eff+" BTC/IDR "+o.value);}}
+        String today="2026-12-30";
+        ok(PriceLogic.parse("btc",btc("900000000",today),now).eff.equals(today),"Currency API quote keeps observation date");
         bad("btc","{\"error\":\"invalid_pair\",\"error_description\":\"Invalid Pair\"}","invalid pair with HTTP 200");
-        for(String v:new String[]{"0","-1","x","60000"})bad("btc",btc(v,t),"BTC price "+v);
-        bad("btc",btc("900000000",t+9000),"BTC time in the future");
+        for(String v:new String[]{"0","-1","x","60000"})bad("btc",btc(v,today),"BTC price "+v);
+        bad("btc",btc("900000000","2026-12-31"),"BTC day in the future");
+        bad("btc",btc("900000000","2026-12-27"),"stale BTC response");
+        bad("btc",btc("900000000",today).replace("idr","usd"),"wrong BTC quote currency");
         bad("xau",xau("3500","2026-12-30T01:00:00Z").replace("XAU","XAG"),"wrong metal");
         bad("xau",xau("3500","2026-12-30T01:00:00Z").replace("USD","EUR"),"wrong currency");
         bad("xau",xau("112","2026-12-30T01:00:00Z"),"price per gram instead of per ounce");
         bad("xau",xau("3500","kemarin"),"unreadable time");bad("xau","<html>","html answer");
         bad("usdidr",fx("16000","2026-12-30").replace("IDR","JPY"),"wrong quote currency");bad("usdidr",fx("0.0000625","2026-12-30"),"inverted rate");
-        for(String s:new String[]{PAIRS.replace("btcidr","btcusdt"),PAIRS.replace("\"idr\"","\"usdt\""),PAIRS.replace("suspended\":0","suspended\":1"),"{}"})
-            try{PriceLogic.checkPairs(s);throw new AssertionError("pairs");}catch(Bad e){ok(true,"pair list rejected");}
-
-        on(PriceLogic.URL_PAIRS,body(PAIRS));on(PriceLogic.URLS[0],body(btc("900000000",t)));on(PriceLogic.URLS[1],body(xau("3110.34768","2026-12-30T01:59:00Z")));on(PriceLogic.URLS[2],body(fx("16000","2026-12-30")));
+        on(PriceLogic.URLS[0],body(btc("900000000",today)));on(PriceLogic.URLS[1],body(xau("3110.34768","2026-12-30T01:59:00Z")));on(PriceLogic.URLS[2],body(fx("16000","2026-12-30")));
         JSONObject p=go(new JSONObject(),"btc","xau","usdidr");
-        ok(calls.equals(Arrays.asList(PriceLogic.URLS[1],PriceLogic.URLS[2]))&&gold(p).idr.compareTo(n("1600000"))==0,"first round contacts gold and FX only even when asked for BTC");
+        ok(calls.equals(Arrays.asList(PriceLogic.URLS))&&gold(p).idr.compareTo(n("1600000"))==0,"BTC, gold and FX refresh together");
         ok(gold(p).fxDay.equals("2026-12-30")&&gold(p).eff.equals("2026-12-30T01:59:00Z"),"both source times are kept");
-        p=go(p,"btc","xau","usdidr");ok(calls.size()==2,"later rounds also make only two requests");
+        p=go(p,"btc","xau","usdidr");ok(calls.size()==3,"one request per enabled source");
         ok(PriceLogic.last(p,"xau").getString("at").equals(now.toString())&&p.getJSONObject("series").getJSONObject("xau").length()==1,"one point per day");
-        ok(PriceLogic.last(p,"btc")==null&&PriceLogic.status(p,"btc").has("error"),"blocked BTC request cannot populate a price");
+        ok(PriceLogic.latest(p,AssetLogic.BTC,"auto").kind.equals("Acuan harian")&&PriceLogic.last(p,"btc").getString("eff").equals(today),"BTC is labeled a daily reference");
+        on(PriceLogic.URLS[0],new Resp(503,"",null));on(PriceLogic.BTC_MIRROR,body(btc("910000000",today)));
+        JSONObject mirror=go(p,"btc");ok(calls.contains(PriceLogic.BTC_MIRROR)&&PriceLogic.latest(mirror,AssetLogic.BTC,"auto").idr.compareTo(n("910000000"))==0,"mirror handles primary failure");
+        on(PriceLogic.URLS[0],new Resp(429,"","900"));go(p,"btc");ok(calls.equals(Collections.singletonList(PriceLogic.URLS[0])),"honor 429 without mirror requests");
+        on(PriceLogic.URLS[0],body(btc("900000000","2026-12-27")));on(PriceLogic.BTC_MIRROR,body(btc("910000000",today)));
+        ok(PriceLogic.latest(go(p,"btc"),AssetLogic.BTC,"auto").idr.compareTo(n("910000000"))==0,"stale CDN response uses mirror");
+        on(PriceLogic.URLS[0],body(btc("905000000","2026-12-29")));
+        ok(PriceLogic.latest(go(p,"btc"),AssetLogic.BTC,"auto").idr.compareTo(n("910000000"))==0,"older CDN quote cannot replace a newer one and uses mirror");
         ok(go(p).toString().equals(p.toString())&&calls.isEmpty(),"no wanted source, no request");
         ok(go(p,"xau")!=null&&calls.equals(Arrays.asList(PriceLogic.URLS[1])),"a switched-off source is never contacted");
 
@@ -116,13 +122,15 @@ public class PriceTest {
 
         // Policy.
         JSONObject data=AssetTest.ledger(0);
-        ok(PriceLogic.wanted(data,new HashSet<>()).equals(new HashSet<>(Arrays.asList("xau","usdidr")))&&PriceLogic.wanted(AssetLogic.setWatch(data,"gold",false),new HashSet<>()).isEmpty(),"only online gold and exchange-rate sources are scheduled");
-        ok(!PriceLogic.allowed(PriceLogic.URL_PAIRS)&&!PriceLogic.allowed(PriceLogic.URLS[0]),"public build denies both INDODAX API routes");
-        ok(PriceLogic.wanted(data,Collections.singleton("xau")).equals(Collections.singleton("usdidr")),"enabled source switch");
+        ok(PriceLogic.wanted(data,new HashSet<>()).equals(new HashSet<>(Arrays.asList("btc","xau","usdidr"))),"all watched sources scheduled");
+        ok(!PriceLogic.allowed("https://indodax.com/api/pairs")&&!PriceLogic.allowed("https://indodax.com/api/ticker/btcidr"),"INDODAX routes remain excluded");
+        ok(PriceLogic.wanted(data,new HashSet<>(Arrays.asList("xau","btc"))).equals(Collections.singleton("usdidr")),"enabled source switch");
+        PriceLogic.child(p,"series").remove("btc");
         PriceLogic.store(p,"btc",new Obs(n("900000000"),now),now);
-        ok(AssetLogic.basis(data,"btc|wallet").equals("manual")&&PriceLogic.latest(p,AssetLogic.BTC,"auto")==null&&PriceLogic.on(p,AssetLogic.BTC,"auto",LocalDate.parse("2026-12-30"))==null,"Bitcoin stays manual even when cached observations exist");
+        ok(AssetLogic.basis(data,"btc|wallet").equals("auto")&&PriceLogic.latest(p,AssetLogic.BTC,"auto")==null,"old spot observation is not shown as Currency API");
         JSONObject manualBtc=PriceLogic.manual(p,"btc",n("900000000"),"Harga manual",LocalDate.parse("2027-01-04"),now);
         ok(PriceLogic.latest(manualBtc,AssetLogic.BTC,"manual").idr.compareTo(n("900000000"))==0,"manual Bitcoin price still values holdings");
+        ok(PriceLogic.latest(manualBtc,AssetLogic.BTC,"auto").manual,"manual fallback when no daily quote exists");
         JSONObject none=new JSONObject();Set<String> all=PriceLogic.wanted(data,new HashSet<>());
         ok(PriceLogic.due(none,all,now),"missed day is due");
         ok(PriceLogic.manualWait(now.toEpochMilli()-10000,now)==50000&&PriceLogic.manualWait(now.toEpochMilli()-60000,now)==0&&PriceLogic.manualWait(now.toEpochMilli()+9000000,now)==0,"one manual refresh per 60 seconds, clock changes do not lock it");

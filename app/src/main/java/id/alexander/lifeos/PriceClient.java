@@ -30,7 +30,7 @@ final class PriceClient {
         if(!PriceStore.online(c)||!PriceLogic.allowed(url))return false;
         Set<String> off=PriceStore.off(c);
         for(int i=0;i<PriceLogic.URLS.length;i++)if(PriceLogic.URLS[i].equals(url))return !off.contains(PriceLogic.SOURCES[i]);
-        return false;
+        return PriceLogic.BTC_MIRROR.equals(url)&&!off.contains(PriceLogic.B);
     }
     private static PriceLogic.Resp get(Context c,String url)throws IOException{
         // Checked again for every request, so switching off also stops a running round.

@@ -1,4 +1,4 @@
-# Bagus Life OS — v1.9.0
+# Bagus Life OS — v1.9.1
 
 **Melanjutkan proyek?** Baca [panduan agent](AGENTS.md) lalu [riwayat pembaruan](CHANGELOG.md). Untuk memasang aplikasi, buka [rilis stabil terbaru](https://github.com/muhbagussaputro/bagus-life-os/releases/latest). Bagian versi lama di bawah menjelaskan riwayat. Repo sekarang publik.
 
@@ -6,14 +6,14 @@ Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembar
 
 ## Tabungan & aset di versi 1.9.0
 
-Status: kode sumber dan APK uji. Rilis stabil di halaman Releases masih v1.8.0 sampai APK 1.9.0 ditandatangani dengan kunci lama.
+Unduh APK dari [rilis stabil terbaru](https://github.com/muhbagussaputro/bagus-life-os/releases/latest). Cadangkan data, lalu pasang tanpa uninstall.
 
 1. Buka **Uang → Aset**. **Ringkasan** menampilkan total aset, uang bebas, tunai untuk tujuan dan tiap aset. **Tujuan** menampilkan persentase tunai terpisah dari perkiraan yang ikut menghitung aset. **Pantauan** mengikuti harga tanpa memengaruhi saldo.
 2. Ketuk **+ Tambah**. *Sudah punya* mengisi saldo awal tanpa memotong kas. *Beli* dan *Jual* mengubah dompet dan unit dalam satu penyimpanan. *Pindah* memindahkan unit antar tempat penyimpanan dengan modal tetap. *Tempel bukti* mengisi formulir dari teks satu transaksi.
 3. Jika pembayaran sudah tercatat dari notifikasi, pilih **Hubungkan** saat menyimpan pembelian. Saldo tidak dipotong lagi, dan catatannya pindah dari pengeluaran menjadi pembelian aset. Membatalkan pembelian mengembalikan catatan semula.
 4. Gunakan koma untuk desimal, misalnya 0,001 BTC atau 1,25 g. Angka seperti 1.250 ditanyakan karena bisa berarti dua hal.
 5. **Cadangkan** hanya menandai uang atau unit untuk sebuah tujuan. Tidak ada pengeluaran yang dibuat. Menjual atau memakai yang sudah dicadangkan selalu meminta persetujuan. Dana dari *Tabung nikah* yang lama otomatis dihitung di tujuan Nikah.
-6. Harga Bitcoin diisi manual dari **Uang → Aset → Pantauan** atau detail aset. Harga online mati sejak awal. Aktifkan di Pantauan untuk memeriksa emas (Gold API) dan kurs USD/IDR (Frankfurter) sekitar pukul 08.00 WIB. Penyedia melihat alamat IP dan simbol yang diminta. Saldo, jumlah aset dan tujuan tidak dikirim. Tiap sumber online punya sakelar sendiri.
+6. Di v1.9.1, **Uang → Aset → Pantauan → Aktifkan harga online** mengaktifkan BTC/IDR harian dari [Currency API](https://github.com/fawazahmed0/exchange-api), emas (Gold API), dan kurs USD/IDR (Frankfurter). Pemeriksaan harian sekitar pukul 08.00 WIB; tombol **Perbarui** tersedia. Acuan Bitcoin bukan harga real-time; harga manual tetap bisa dipilih. Penyedia melihat alamat IP dan simbol, bukan saldo, jumlah aset, atau tujuan. Tiap sumber punya sakelar sendiri.
 7. Emas acuan adalah harga spot emas murni, bukan harga jual kembali batangan, perhiasan atau tabungan emas. Untuk itu catat harga buyback per gram, lalu pilih **Pakai harga manual** di detail aset. Harga manual tidak pernah ditimpa harga online.
 8. Ikon mata menyamarkan nominal di Beranda, Uang dan detail aset. Formulir tetap menampilkan angka asli.
 9. **Pengingat privat** di bawah Ringkasan bersifat opsional, harian atau mingguan. Teksnya selalu “Ringkasan aset tersedia” di HP, layar kunci dan jam.

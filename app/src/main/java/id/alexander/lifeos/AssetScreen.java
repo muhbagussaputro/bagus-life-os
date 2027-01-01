@@ -434,7 +434,7 @@ final class AssetScreen {
         if(i.auto.equals("gold")&&basis.equals("auto"))a.notice(b,"Spot emas murni, bukan harga jual kembali batangan, perhiasan atau tabungan emas.");
         if(!i.auto.isEmpty()){
             PriceLogic.Quote cmp=PriceLogic.latest(p,i,basis.equals("auto")?"manual":"auto");
-            if(cmp!=null)a.notice(b,"Pembanding, tidak dijumlahkan: "+price(cmp,i));
+            if(cmp!=null&&(q==null||cmp.manual!=q.manual))a.notice(b,"Pembanding, tidak dijumlahkan: "+price(cmp,i));
             a.button(b,basis.equals("auto")?"Pakai harga manual":"Pakai acuan online",false,()->{
                 try{a.store.reload();commit(AssetLogic.setBasis(data(),key,basis.equals("auto")?"manual":"auto"));s.dialog.dismiss();a.render();detail(key,days);}catch(Exception e){a.store.reload();s.fail(e);}
             });
@@ -445,7 +445,7 @@ final class AssetScreen {
     }
     private int tint(BigDecimal v){return v==null?MainActivity.MUTED:v.signum()<0?MainActivity.RED:MainActivity.MINT;}
     private void links(LinearLayout parent,Inst i){
-        if(i==AssetLogic.BTC)a.button(parent,"Lihat grafik ↗",false,()->openLink(PriceLogic.LINK_BTC));
+        if(i==AssetLogic.BTC)a.button(parent,"Lihat grafik BTC/USD ↗",false,()->openLink(PriceLogic.LINK_BTC));
         if(i.auto.equals("gold")){a.button(parent,"Lihat grafik ↗",false,()->openLink(PriceLogic.LINK_GOLD));a.button(parent,"Buyback ANTAM ↗",false,()->openLink(PriceLogic.LINK_BUYBACK));}
     }
     private void manual(Inst i,String key){
@@ -580,7 +580,7 @@ final class AssetScreen {
             if(any)a.divider(c);any=true;PriceLogic.Quote q=PriceLogic.latest(p,i,"auto"),hand=PriceLogic.latest(p,i,"manual");
             LinearLayout r=a.vertical();r.setPadding(0,a.dp(8),0,a.dp(8));r.setMinimumHeight(a.dp(48));
             a.add(r,a.txt(i.name,15,MainActivity.WHITE,true));a.add(r,a.txt(q==null&&hand==null?"Belum ada harga":price(q==null?hand:q,i),13,MainActivity.MUTED,false));
-            if(q!=null&&hand!=null)a.add(r,a.txt(price(hand,i),13,MainActivity.MUTED,false));
+            if(q!=null&&!q.manual&&hand!=null)a.add(r,a.txt(price(hand,i),13,MainActivity.MUTED,false));
             a.tappable(r,MainActivity.CARD,10,i.name+". Buka pilihan harga",()->watchItem(i));a.add(c,r);
         }
         if(!any)a.notice(c,"Belum ada yang dipantau.");
@@ -591,11 +591,11 @@ final class AssetScreen {
         a.notice(c,on?"Diperiksa sekitar pukul 08.00 WIB. Android bisa menundanya, dan jadwal yang terlewat dikejar saat aplikasi dibuka.":"Mati. Tidak ada permintaan harga ke internet.");
         a.button(c,on?"Matikan":"Aktifkan harga online",!on,()->{
             if(on){PriceStore.online(a,false);a.render();a.show("Harga online mati.");return;}
-            a.confirm("Aktifkan harga online?","Aplikasi meminta harga emas dan kurs dari Gold API dan Frankfurter lewat HTTPS. Harga Bitcoin dicatat manual. Penyedia bisa melihat alamat IP dan simbol yang diminta. Saldo, jumlah aset, tujuan dan catatan tidak dikirim.",()->{PriceStore.online(a,true);a.render();run(true);});
+            a.confirm("Aktifkan harga online?","Aplikasi meminta acuan harian Bitcoin dari Currency API, harga emas dari Gold API dan kurs dari Frankfurter lewat HTTPS. Penyedia bisa melihat alamat IP dan simbol yang diminta. Saldo, jumlah aset, tujuan dan catatan tidak dikirim.",()->{PriceStore.online(a,true);a.render();run(true);});
         });
-        a.notice(c,"Harga Bitcoin dicatat manual melalui Pantauan atau detail aset.");
+        a.notice(c,"Harga Bitcoin adalah acuan harian dalam rupiah, bukan harga real-time. Harga manual tetap tersedia.");
         for(int i=0;i<PriceLogic.SOURCES.length;i++){
-            String k=PriceLogic.SOURCES[i];if(k.equals(PriceLogic.B))continue;
+            String k=PriceLogic.SOURCES[i];
             JSONObject s=PriceLogic.status(p,k);CheckBox b=new CheckBox(a);b.setText(PriceLogic.NAMES[i]);b.setTextColor(MainActivity.WHITE);b.setMinHeight(a.dp(48));
             b.setButtonTintList(android.content.res.ColorStateList.valueOf(MainActivity.MINT));b.setChecked(!off.contains(k));b.setEnabled(on);
             b.setOnCheckedChangeListener((v,x)->{PriceStore.source(a,k,x);a.render();if(x)catchUp();});a.add(c,b);
@@ -608,7 +608,7 @@ final class AssetScreen {
     }
     private void watchItem(Inst i){
         MainActivity.Sheet s=a.new Sheet(i.name);JSONObject p=prices();PriceLogic.Quote q=PriceLogic.latest(p,i,"auto"),hand=PriceLogic.latest(p,i,"manual");
-        if(q!=null)a.notice(s.body,price(q,i));a.notice(s.body,hand==null?"Belum ada harga manual.":price(hand,i));
+        if(q!=null&&!q.manual)a.notice(s.body,price(q,i));a.notice(s.body,hand==null?"Belum ada harga manual.":price(hand,i));
         links(s.body,i);a.weight(s.footer,a.action("Catat harga",true,()->{s.dialog.dismiss();manual(i,null);}));s.showSheet();
     }
     private void pickWatch(){

@@ -17,21 +17,20 @@ final class PriceLogic {
     static final BigDecimal OUNCE=new BigDecimal("31.1034768");
     static final String B="btc",X="xau",F="usdidr";
     static final String[] SOURCES={B,X,F};
-    static final String[] NAMES={"INDODAX · BTC/IDR","Gold API · XAU/USD","Frankfurter · USD/IDR"};
-    static final String[] SHORT={"INDODAX","Gold API","Frankfurter"};
-    static final String URL_PAIRS="https://indodax.com/api/pairs";
-    static final String[] URLS={"https://indodax.com/api/ticker/btcidr","https://api.gold-api.com/price/XAU","https://api.frankfurter.dev/v2/rate/USD/IDR"};
+    static final String[] NAMES={"Currency API · BTC/IDR harian","Gold API · XAU/USD","Frankfurter · USD/IDR"};
+    static final String[] SHORT={"Currency API","Gold API","Frankfurter"};
+    static final String BTC_MIRROR="https://latest.currency-api.pages.dev/v1/currencies/btc.min.json";
+    static final String[] URLS={"https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/btc.min.json","https://api.gold-api.com/price/XAU","https://api.frankfurter.dev/v2/rate/USD/IDR"};
     /** Unit sanity: a value outside these bounds means a wrong pair, currency or unit. */
     static final String[][] BOUNDS={{"10000000","100000000000"},{"200","50000"},{"5000","100000"}};
     static final int[] JUMP={30,12,8};
     static final int KEEP_DAYS=2200,DAILY_LIMIT=24;
-    static final long MANUAL_GAP=60_000L,AUTO_GAP=15*60_000L,PAIRS_AGE=30L*86400_000L;
+    static final long MANUAL_GAP=60_000L,AUTO_GAP=15*60_000L;
 
     static int index(String key){for(int i=0;i<SOURCES.length;i++)if(SOURCES[i].equals(key))return i;throw new IllegalArgumentException(key);}
-    // Public releases accept manual BTC prices only. Keep parsing support for fixtures, not network access.
-    static boolean allowed(String url){return URLS[1].equals(url)||URLS[2].equals(url);}
+    static boolean allowed(String url){return BTC_MIRROR.equals(url)||Arrays.asList(URLS).contains(url);}
     /** Links the user can open. No holdings are ever added to them. */
-    static final String LINK_BTC="https://indodax.com/market/BTCIDR",
+    static final String LINK_BTC="https://www.tradingview.com/symbols/BTCUSD/",
         LINK_GOLD="https://www.tradingview.com/symbols/XAUUSD/",LINK_BUYBACK="https://www.logammulia.com/id/sell/gold";
     static boolean link(String url){return LINK_BTC.equals(url)||LINK_GOLD.equals(url)||LINK_BUYBACK.equals(url);}
 
@@ -52,28 +51,16 @@ final class PriceLogic {
     private static JSONObject json(String body)throws Bad{
         try{return new JSONObject(body);}catch(JSONException e){throw new Bad("Respons bukan format yang dikenal.");}
     }
-    static void checkPairs(String body)throws Bad{
-        try{
-            JSONArray a=new JSONArray(body);
-            for(int i=0;i<a.length();i++){
-                JSONObject o=a.getJSONObject(i);if(!"btcidr".equals(o.optString("id")))continue;
-                if(!"idr".equals(o.getString("base_currency"))||!"btc".equals(o.getString("traded_currency")))throw new Bad("Pasangan BTC/IDR berubah.");
-                if(o.optInt("is_maintenance")!=0||o.optInt("is_market_suspended")!=0)throw new Bad("Pasar BTC/IDR sedang dihentikan.");
-                return;
-            }
-        }catch(JSONException e){throw new Bad("Daftar pasangan tidak terbaca.");}
-        throw new Bad("Pasangan BTC/IDR tidak ditemukan.");
-    }
+
     static Obs parse(String key,String body,Instant now)throws Bad{
         JSONObject o=json(body);
         try{
             Obs r;
             if(key.equals(B)){
-                // An unknown pair answers HTTP 200 with an error object.
-                if(o.has("error")||!o.has("ticker"))throw new Bad("Pasangan BTC/IDR ditolak penyedia.");
-                JSONObject t=o.getJSONObject("ticker");if(!t.has("vol_btc")||!t.has("vol_idr"))throw new Bad("Pasangan harga tidak cocok.");
-                long s=t.getLong("server_time");
-                r=new Obs(number(t.get("last")),s>100_000_000_000L?Instant.ofEpochMilli(s):Instant.ofEpochSecond(s));
+                LocalDate day=LocalDate.parse(o.getString("date")), today=now.atZone(ZoneOffset.UTC).toLocalDate();
+                if(day.isAfter(today))throw new Bad("Tanggal acuan Bitcoin ada di masa depan.");
+                if(day.isBefore(today.minusDays(2)))throw new Bad("Acuan harian Bitcoin terlalu lama.");
+                r=new Obs(number(o.getJSONObject("btc").get("idr")),day);
             }else if(key.equals(X)){
                 if(!"XAU".equals(o.getString("symbol"))||!"USD".equals(o.optString("currency","USD")))throw new Bad("Simbol atau mata uang emas tidak cocok.");
                 r=new Obs(number(o.get("price")),Instant.parse(o.getString("updatedAt")));
@@ -142,7 +129,7 @@ final class PriceLogic {
         boolean stale(Instant now){
             if(manual)return false;
             boolean spot=eff.length()>10&&Duration.between(Instant.parse(eff),now).toHours()>=24&&Duration.between(Instant.parse(eff),now).compareTo(Duration.ofHours(24))>0;
-            return spot||(fxDay!=null&&AssetLogic.wib(now).toEpochDay()-LocalDate.parse(fxDay).toEpochDay()>4);
+            return spot||(eff.length()==10&&"Acuan harian".equals(kind)&&now.atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()-LocalDate.parse(eff).toEpochDay()>2)||(fxDay!=null&&AssetLogic.wib(now).toEpochDay()-LocalDate.parse(fxDay).toEpochDay()>4);
         }
     }
     private static Quote online(JSONObject prices,AssetLogic.Inst inst,String day,boolean exact){
@@ -150,7 +137,10 @@ final class PriceLogic {
         String k=exact?(a!=null&&a.has(day)?day:null):floorKey(a,day);if(k==null)return null;
         JSONObject r=a.optJSONObject(k);Quote q=new Quote();q.eff=r.optString("eff");q.at=r.optString("at");
         q.copied=exact&&!effDay(q.eff).toString().equals(day);
-        if(inst.auto.equals("btc")){q.idr=new BigDecimal(r.optString("v"));q.source=SHORT[0];q.kind="Spot";return q;}
+        if(inst.auto.equals("btc")){
+            if(q.eff.length()!=10)return null; // Do not relabel a legacy spot observation as Currency API.
+            q.idr=new BigDecimal(r.optString("v"));q.source=SHORT[0];q.kind="Acuan harian";return q;
+        }
         JSONObject f=days(prices,F);String fk=floorKey(f,day);if(fk==null)return null;
         // A day point may borrow a recent rate, but it is then marked as an estimate.
         if(exact&&!fk.equals(day)){if(LocalDate.parse(day).toEpochDay()-LocalDate.parse(fk).toEpochDay()>4)return null;q.copied=true;}
@@ -164,11 +154,18 @@ final class PriceLogic {
     }
     /** Last valid price, whatever its age. The caller shows its date. */
     static Quote latest(JSONObject prices,AssetLogic.Inst inst,String basis){
-        return basis.equals("manual")?byHand(prices,inst,"9999-12-31"):inst.auto.isEmpty()?null:online(prices,inst,"9999-12-31",false);
+        if(basis.equals("manual"))return byHand(prices,inst,"9999-12-31");
+        Quote q=inst.auto.isEmpty()?null:online(prices,inst,"9999-12-31",false);
+        if(inst==AssetLogic.BTC&&(q==null||q.stale(Instant.now()))){
+            Quote manual=byHand(prices,inst,"9999-12-31");if(manual!=null)return manual;
+        }
+        return q;
     }
     /** Price for one day of history; null leaves a visible gap. */
     static Quote on(JSONObject prices,AssetLogic.Inst inst,String basis,LocalDate day){
-        return basis.equals("manual")?byHand(prices,inst,day.toString()):inst.auto.isEmpty()?null:online(prices,inst,day.toString(),true);
+        if(basis.equals("manual"))return byHand(prices,inst,day.toString());
+        Quote q=inst.auto.isEmpty()?null:online(prices,inst,day.toString(),true);
+        return q==null&&inst==AssetLogic.BTC?byHand(prices,inst,day.toString()):q;
     }
 
     // ---------------------------------------------------------------- refresh
@@ -223,10 +220,9 @@ final class PriceLogic {
             if(!ready(s,start))continue;
             FinanceLogic.put(s,"tried",start.toEpochMilli());
             try{
-                if(key.equals(B)&&!fresh(p,start)){checkPairs(call(URL_PAIRS,s,net,pause,clock));FinanceLogic.put(p,"pairsAt",clock.now().toEpochMilli());}
-                Obs o=parse(key,call(URLS[index(key)],s,net,pause,clock),clock.now());
+                Obs o=fetch(key,p,s,net,pause,clock);
                 if(extreme(p,key,o)){
-                    pause.sleep(3000);Obs again=parse(key,call(URLS[index(key)],s,net,pause,clock),clock.now());
+                    pause.sleep(3000);Obs again=fetch(key,p,s,net,pause,clock);
                     if(!confirms(o,again))throw new Bad("Lonjakan harga tidak terkonfirmasi.");
                     o=again;
                 }
@@ -235,7 +231,17 @@ final class PriceLogic {
         }
         return p;
     }
-    private static boolean fresh(JSONObject p,Instant now){long at=p.optLong("pairsAt");return at>0&&at<=now.toEpochMilli()&&now.toEpochMilli()-at<PAIRS_AGE;}
+    private static Obs fetch(String key,JSONObject p,JSONObject s,Net net,Pause pause,Clock clock)throws Bad,InterruptedException{
+        try{
+            Obs o=parse(key,call(URLS[index(key)],s,net,pause,clock),clock.now());JSONObject previous=last(p,key);
+            if(key.equals(B)&&previous!=null&&compareEff(o.eff,previous.optString("eff"))<0)throw new Bad("Acuan Bitcoin lebih lama dari yang tersimpan.");
+            return o;
+        }
+        catch(Bad e){
+            if(!key.equals(B)||!ready(s,clock.now()))throw e;
+            return parse(key,call(BTC_MIRROR,s,net,pause,clock),clock.now());
+        }
+    }
     private static String call(String url,JSONObject s,Net net,Pause pause,Clock clock)throws Bad,InterruptedException{
         if(!allowed(url))throw new Bad("Alamat harga tidak diizinkan.");
         for(int attempt=0;;attempt++){
