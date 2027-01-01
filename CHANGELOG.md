@@ -6,6 +6,16 @@ Baca entri pertama untuk melanjutkan pekerjaan. Baris dokumentasi tidak mengubah
 
 <!-- catatan-terbaru -->
 
+## 2027-01-01 · v1.10.0 · kode 15 · Anggaran harian adaptif dan ringkasan portofolio
+
+- **Permintaan** — Jadikan anggaran harian fitur utama dan ringkas hasil portofolio tanpa indikator teknikal.
+- **Hasil dan cara pakai** — Beranda → Atur anggaran. Pilih periode, nominal dan pos kategori. Uang → Aset menampilkan selisih rupiah dan persen dari modal tersisa.
+- **Berkas** — `AGENTS.md`, `README.md`, `RENCANA-1.10.md`, `app/build.gradle`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/id/alexander/lifeos/AssetLogic.java`, `app/src/main/java/id/alexander/lifeos/AssetScreen.java`, `app/src/main/java/id/alexander/lifeos/BackupLogic.java`, `app/src/main/java/id/alexander/lifeos/BudgetScreen.java`, `app/src/main/java/id/alexander/lifeos/FinanceLogic.java`, `app/src/main/java/id/alexander/lifeos/Logic.java`, `app/src/main/java/id/alexander/lifeos/MainActivity.java`, `build-apk.sh`, `tests/BackupTest.java`, `tests/LogicTest.java`
+- **Data dan izin** — Pengaturan lokal dailyBudget opsional. Ekspor versi 4 saat aktif. Tidak ada izin baru.
+- **Pengujian** — 938 pemeriksaan JVM lulus. Build SDK 35 dan tanda tangan APK v2/v3 terverifikasi.
+- **Distribusi** — Kandidat publikasi Bagus-Life-OS-v1.10.0.apk · SHA-256 e9ad9c6f14301df57f138ce490028671996db55f04d0b74b260fc6c477ad01f5.
+- **Sisa pekerjaan** — Uji upgrade dan UI di HP atau emulator belum dilakukan. Peringatan di kartu, seluruh dompet bersama, koreksi nominal lewat pengaturan.
+
 ## 2027-01-01 · v1.9.1 · kode 14 · Acuan harian Bitcoin dalam rupiah
 
 - **Permintaan** — Ganti sumber harga Bitcoin agar harga online tersedia kembali tanpa INDODAX.

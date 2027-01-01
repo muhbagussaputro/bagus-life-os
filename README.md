@@ -1,5 +1,12 @@
-# Bagus Life OS — v1.9.1
+# Bagus Life OS — v1.10.0
 
+## Anggaran harian
+
+Buka Beranda → Atur anggaran. Masukkan dana satu periode sebelum belanja, pilih tanggal gajian atau rentang, lalu tambahkan pos khusus lewat kategori. Misalnya dari Rp2.800.000 sisihkan Rp800.000 untuk kategori Kos. Pembayaran kos menghabiskan posnya lebih dulu. Pengeluaran di atas pos mengurangi anggaran harian. Jangan mencadangkan tagihan yang sama di dua tempat. Atur kategori dari Uang → Kelola pilihan.
+
+Batas dihitung ulang dari sisa dana setiap hari. Coba beli hanya simulasi. Gunakan Atur untuk menyesuaikan plafon saat ada tambahan pendapatan. Mode bulanan mengulang nominal pada tanggal yang sama. Seluruh dompet dihitung bersama. Jika kas belum lengkap, gunakan mode rencana. Pengingat batas tampil di kartu. Cadangan berisi anggaran perlu versi 1.10.0 atau lebih baru untuk dipulihkan.
+
+Di Uang → Aset, lihat nilai, modal tersisa dan selisih investasi dibanding modal. Masukkan jumlah unit yang benar atau catat pembelian. Harga online bersifat opsional dan mengikuti tanggal acuan. Nilai investasi belum dipotong biaya penjualan.
 **Melanjutkan proyek?** Baca [panduan agent](AGENTS.md) lalu [riwayat pembaruan](CHANGELOG.md). Untuk memasang aplikasi, buka [rilis stabil terbaru](https://github.com/muhbagussaputro/bagus-life-os/releases/latest). Bagian versi lama di bawah menjelaskan riwayat. Repo sekarang publik.
 
 Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet untuk pembaruan GitHub dan katalog inspirasi.

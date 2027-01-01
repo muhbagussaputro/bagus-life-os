@@ -111,3 +111,7 @@ sha256sum "$APK"
 4. Periksa tanda tangan v2/v3, nama paket, kode versi dan sertifikat. SHA-256 sertifikat rilis yang sudah diverifikasi pada v1.8.0 adalah `33367be9e4a27af652a4209ed5d67a9235c6fb855a35f7237f08452e29085ee4`. Hash APK berubah tiap build. Jangan memakai kunci baru untuk menggantikan sertifikat lama.
 5. Pastikan sumber yang diuji sama dengan commit target. Buat GitHub Release stabil bertag `vX.Y.Z`, tandai Latest dan unggah satu APK bernama persis `Bagus-Life-OS-vX.Y.Z.apk` dengan ukuran maksimal 50 MiB. Letakkan petunjuk penting dalam 1.500 karakter pertama catatan rilis. Pastikan pemilik menyetujui publikasi sesuai konteks tugas.
 6. Periksa tautan publik, SHA commit tag, ukuran dan SHA-256 aset. Uji Atur → Pembaruan aplikasi dari versi lama jika ada perangkat. Sarankan cadangan sebelum update dan pertahankan instalasi lama. Jika rusak, pulihkan kode baik dalam versi baru dengan versionCode lebih tinggi dan sertifikat yang sama. Jangan hapus data pengguna atau mengganti berkas rilis lama diam-diam.
+
+## Anggaran harian v1.10.0
+
+BudgetScreen.java mengatur kartu dan dialog. Logic.Budget membaca ulang transaksi, tanpa menyimpan saldo kedua. BackupLogic menyimpan dailyBudget dalam format v4. Jalankan LogicTest dan BackupTest, periksa pergantian tanggal gajian, pos khusus dan mode rahasia.
