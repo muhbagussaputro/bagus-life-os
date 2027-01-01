@@ -161,6 +161,9 @@ public final class Logic {
                 case "expense": available-=amount; if(isDay) out+=amount; break;
                 case "save": available-=amount; fund+=amount; break;
                 case "withdraw": available+=amount; fund-=amount; break;
+                // Asset purchases change the form of money. They are not income or spending.
+                case AssetLogic.BUY: case AssetLogic.FEE: available-=amount; break;
+                case AssetLogic.SELL: available+=amount; break;
             }
         }
         return new long[]{available,fund,in,out};

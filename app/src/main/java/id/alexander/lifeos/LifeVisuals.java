@@ -13,7 +13,7 @@ import android.view.animation.DecelerateInterpolator;
 /** Resolution-independent line art, using a 24-unit grid. */
 final class LifeVisuals {
     static final int HOME=0, ROUTINE=1, WALLET=2, JOURNAL=3, SETTINGS=4,
-        WATCH=5, MOON=6, GRAPH=7, EDIT=8, DOWN=9, PLUS=10, UP=11, SPARK=12;
+        WATCH=5, MOON=6, GRAPH=7, EDIT=8, DOWN=9, PLUS=10, UP=11, SPARK=12, EYE=13, EYE_OFF=14, COIN=15, TARGET=16;
     static View icon(Context context,int symbol,int color){
         return new View(context){
             final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -57,6 +57,11 @@ final class LifeVisuals {
                 case DOWN:case UP:
                     if(symbol==UP)c.rotate(180,12,12);
                     path.moveTo(6,9);path.lineTo(12,15);path.lineTo(18,9);break;
+                case EYE:case EYE_OFF:
+                    path.moveTo(2,12);path.cubicTo(6.5f,4.5f,17.5f,4.5f,22,12);path.cubicTo(17.5f,19.5f,6.5f,19.5f,2,12);path.close();
+                    c.drawCircle(12,12,3,p);if(symbol==EYE_OFF)c.drawLine(4,21,20,3,p);break;
+                case COIN:c.drawCircle(12,12,9,p);c.drawCircle(12,12,4.5f,p);break;
+                case TARGET:c.drawCircle(12,12,9,p);c.drawCircle(12,12,4.5f,p);c.drawPoint(12,12,p);c.drawLine(12,12,20,4,p);break;
                 case PLUS:c.drawLine(12,4,12,20,p);c.drawLine(4,12,20,12,p);break;
                 case SPARK:
                     path.moveTo(12,2);path.quadTo(13,11,22,12);path.quadTo(13,13,12,22);

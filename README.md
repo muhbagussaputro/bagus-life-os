@@ -1,8 +1,26 @@
-# Bagus Life OS — v1.8.0
+# Bagus Life OS — v1.9.1
 
 **Melanjutkan proyek?** Baca [panduan agent](AGENTS.md) lalu [riwayat pembaruan](CHANGELOG.md). Untuk memasang aplikasi, buka [rilis stabil terbaru](https://github.com/muhbagussaputro/bagus-life-os/releases/latest). Bagian versi lama di bawah menjelaskan riwayat. Repo sekarang publik.
 
 Identitas package dan signing tetap dari versi 1.0.0 untuk kompatibilitas pembaruan APK; hanya branding dan default nama profil berubah. Aplikasi Android pengelolaan kehidupan pribadi (offline-first), berbahasa Indonesia. Package: id.alexander.lifeos. Android 8 (API 26) atau lebih baru; compile/target API 35. Implementasi native Java dan Android SDK, tidak membutuhkan akun, layanan cloud, ataupun koneksi Internet untuk rutinitas dan keuangan. Versi 1.2.0 memakai Internet untuk pembaruan GitHub dan katalog inspirasi.
+
+## Tabungan & aset di versi 1.9.0
+
+Unduh APK dari [rilis stabil terbaru](https://github.com/muhbagussaputro/bagus-life-os/releases/latest). Cadangkan data, lalu pasang tanpa uninstall.
+
+1. Buka **Uang → Aset**. **Ringkasan** menampilkan total aset, uang bebas, tunai untuk tujuan dan tiap aset. **Tujuan** menampilkan persentase tunai terpisah dari perkiraan yang ikut menghitung aset. **Pantauan** mengikuti harga tanpa memengaruhi saldo.
+2. Ketuk **+ Tambah**. *Sudah punya* mengisi saldo awal tanpa memotong kas. *Beli* dan *Jual* mengubah dompet dan unit dalam satu penyimpanan. *Pindah* memindahkan unit antar tempat penyimpanan dengan modal tetap. *Tempel bukti* mengisi formulir dari teks satu transaksi.
+3. Jika pembayaran sudah tercatat dari notifikasi, pilih **Hubungkan** saat menyimpan pembelian. Saldo tidak dipotong lagi, dan catatannya pindah dari pengeluaran menjadi pembelian aset. Membatalkan pembelian mengembalikan catatan semula.
+4. Gunakan koma untuk desimal, misalnya 0,001 BTC atau 1,25 g. Angka seperti 1.250 ditanyakan karena bisa berarti dua hal.
+5. **Cadangkan** hanya menandai uang atau unit untuk sebuah tujuan. Tidak ada pengeluaran yang dibuat. Menjual atau memakai yang sudah dicadangkan selalu meminta persetujuan. Dana dari *Tabung nikah* yang lama otomatis dihitung di tujuan Nikah.
+6. Di v1.9.1, **Uang → Aset → Pantauan → Aktifkan harga online** mengaktifkan BTC/IDR harian dari [Currency API](https://github.com/fawazahmed0/exchange-api), emas (Gold API), dan kurs USD/IDR (Frankfurter). Pemeriksaan harian sekitar pukul 08.00 WIB; tombol **Perbarui** tersedia. Acuan Bitcoin bukan harga real-time; harga manual tetap bisa dipilih. Penyedia melihat alamat IP dan simbol, bukan saldo, jumlah aset, atau tujuan. Tiap sumber punya sakelar sendiri.
+7. Emas acuan adalah harga spot emas murni, bukan harga jual kembali batangan, perhiasan atau tabungan emas. Untuk itu catat harga buyback per gram, lalu pilih **Pakai harga manual** di detail aset. Harga manual tidak pernah ditimpa harga online.
+8. Ikon mata menyamarkan nominal di Beranda, Uang dan detail aset. Formulir tetap menampilkan angka asli.
+9. **Pengingat privat** di bawah Ringkasan bersifat opsional, harian atau mingguan. Teksnya selalu “Ringkasan aset tersedia” di HP, layar kunci dan jam.
+
+Cadangan yang memuat data aset memakai format JSON versi 3 dan hanya bisa dipulihkan di versi 1.9.0 ke atas. Tanpa data aset, berkas tetap versi 2. Cadangan lama tetap bisa dibaca. Pemulihan selalu mengganti data, bukan menggabungkan.
+
+Nilai aset adalah perkiraan dari catatan dan harga terakhir, belum dikurangi utang dan biaya jual. Aplikasi tidak terhubung ke akun bursa dan tidak melakukan perdagangan.
 
 ## Pop-up rutinitas di versi 1.8.0
 
@@ -98,7 +116,7 @@ Pengiriman menggunakan penerusan notifikasi sistem, termasuk pada Wear OS yang t
 - Format data local JSON schema 1. Penyimpanan melalui SharedPreferences privat. Tidak ada sync cloud, lock biometrik/PIN dalam aplikasi, atau enkripsi ekspor. Internet dipakai untuk updater dan katalog GitHub; tidak ada pengiriman data keuangan maupun notifikasi transaksi. Perlindungan bergantung pada sandbox aplikasi dan kunci perangkat.
 - Riwayat checklist dihitung berdasarkan definisi rutinitas saat ini; perubahan jadwal atau penghapusan rutinitas dapat mengubah ringkasan historis.
 - Pengingat bergantung pada izin notifikasi dan alarm, pembatasan daya produsen, Do Not Disturb dan force-stop; tanpa izin alarm presisi, waktu mungkin bergeser. Jadwal kembali dipasang saat boot dan perubahan waktu/zona waktu.
-- Tes logika ada di folder tests. Jalankan kelima suite sesuai AGENTS.md.
+- Tes logika ada di folder tests. Jalankan ketujuh suite sesuai AGENTS.md.
 - Arsip pengujian awal: aapt2 link, ECJ compile, D8 dex, zipalign, APK signature v2/v3 valid, 11 pemeriksaan logika lama + 38 pemeriksaan finansial lulus menggunakan notifikasi sintetis. Belum diuji di emulator/HP nyata; tes penerimaan pertama diperlukan.
 
 ## GitHub dan pemeliharaan
