@@ -96,6 +96,8 @@ public final class FinanceLogic {
             return id;
         }
         static boolean used(JSONObject data,String kind,String id){
+            JSONObject cfg=data.optJSONObject("dailyBudget");
+            if(kind.equals("category")&&cfg!=null&&cfg.optJSONObject("reserves")!=null&&cfg.optJSONObject("reserves").has(id))return true;
             if(WALLET.equals(kind)&&openings(data).optLong(id)!=0)return true;
             JSONArray rows=data.optJSONArray("transactions");
             for(int i=0;rows!=null&&i<rows.length();i++){

@@ -169,4 +169,90 @@ public final class Logic {
         return new long[]{available,fund,in,out};
     }
     public static String money(long value){return "Rp"+String.format(new Locale("id","ID"),"%,d",value);}
+
+    /** Pure projection of confirmed ledger rows. No second balance to keep in sync. */
+    static final class Budget {
+        final LocalDate start,end;
+        final long days,limit,spent,remaining,held,free,todayLeft;
+        final Long tomorrow;
+        final java.util.Map<String,Long> reserves=new java.util.LinkedHashMap<>();
+
+        static LocalDate payday(YearMonth month,int day){
+            return month.atDay(Math.min(day,month.lengthOfMonth()));
+        }
+        static long amount(JSONObject obj,String key)throws Exception{
+            String s=String.valueOf(obj.get(key));
+            if(!s.matches("[0-9]{1,13}")||Long.parseLong(s)>1000000000000L)
+                throw new Exception("Periksa nominal anggaran.");
+            return Long.parseLong(s);
+        }
+        static void validate(JSONObject cfg)throws Exception{
+            int day=cfg.getInt("day");
+            if(day<0||day>31)throw new Exception("Tanggal gajian harus 1–31.");
+            LocalDate first=LocalDate.parse(cfg.getString("start")), last=LocalDate.parse(cfg.getString("end"));
+            if(day==0&&(last.isBefore(first)||last.toEpochDay()-first.toEpochDay()>=366))
+                throw new Exception("Pilih periode 1–366 hari.");
+            long fund=amount(cfg,"fund"),total=amount(cfg,"fixed");
+            JSONObject map=cfg.getJSONObject("reserves");
+            if(map.length()>200)throw new Exception("Terlalu banyak pos.");
+            for(java.util.Iterator<String> it=map.keys();it.hasNext();){
+                String id=it.next();
+                if(id.trim().isEmpty())throw new Exception("Kategori kosong.");
+                total=Math.addExact(total,amount(map,id));
+            }
+            if(fund==0||total>fund)throw new Exception("Isi dana dan pastikan semua pos tertutup.");
+            cfg.getBoolean("cap");
+        }
+        Budget(JSONObject cfg,JSONArray ledger,LocalDate now,long available,long trial)throws Exception{
+            validate(cfg);
+            if(trial<0)throw new IllegalArgumentException();
+            int day=cfg.getInt("day");
+            if(day==0){
+                start=LocalDate.parse(cfg.getString("start"));
+                end=LocalDate.parse(cfg.getString("end"));
+            } else {
+                YearMonth m=YearMonth.from(now);
+                if(payday(m,day).isAfter(now))m=m.minusMonths(1);
+                start=payday(m,day);end=payday(m.plusMonths(1),day).minusDays(1);
+            }
+            if(now.isBefore(start)||now.isAfter(end))throw new Exception("Anggaran di luar periode. Atur tanggal baru.");
+            days=end.toEpochDay()-now.toEpochDay()+1;
+            long pool=cfg.getLong("fund")-cfg.getLong("fixed");
+            JSONObject map=cfg.getJSONObject("reserves");
+            for(java.util.Iterator<String> it=map.keys();it.hasNext();){
+                String k=it.next();long v=map.getLong(k);reserves.put(k,v);pool-=v;
+            }
+            long used=0;
+            // The ledger need not be sorted. Exhaust prior days' reserves first.
+            for(int pass=0;pass<2;pass++){
+                for(int j=0;j<ledger.length();j++){
+                    JSONObject row=ledger.optJSONObject(j);
+                    if(row==null||!"expense".equals(row.optString("type")))continue;
+                    LocalDate date=LocalDate.parse(row.getString("date"));
+                    if(date.isBefore(start)||date.isAfter(now)||date.equals(now)!=(pass==1))continue;
+                    long n=row.getLong("amount");
+                    if(n<0)throw new Exception("Periksa nilai transaksi.");
+                    String k=row.optString("category");
+                    Long left=reserves.get(k);
+                    if(left!=null){
+                        long paid=Math.min(n,left);reserves.put(k,left-paid);n-=paid;
+                    }
+                    if(pass==0)pool=Math.subtractExact(pool,n);
+                    else used=Math.addExact(used,n);
+                }
+            }
+            long protectedCash=0;
+            for(Long n:reserves.values())protectedCash+=n;
+            held=protectedCash;
+            // 'fixed' is money set aside outside spending cash. Available already excludes asset goals.
+            long cash=Math.subtractExact(available,held);
+            long base=cfg.getBoolean("cap")?Math.min(pool,Math.addExact(cash,used)):pool;
+            spent=Math.addExact(used,trial);
+            limit=Math.max(0,base)/days;
+            remaining=Math.subtractExact(base,spent);
+            free=Math.subtractExact(cash,trial);
+            todayLeft=limit-spent;
+            tomorrow=days<=1?null:Math.max(0,remaining)/(days-1);
+        }
+    }
 }

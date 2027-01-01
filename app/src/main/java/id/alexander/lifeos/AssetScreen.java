@@ -117,6 +117,11 @@ final class AssetScreen {
         tabs(content,new String[]{"Ringkasan","Tujuan","Pantauan"},a.assetTab,n->{a.assetTab=n;a.resetScroll=true;a.render();});
         if(a.assetTab==GOALS)goals(content);else if(a.assetTab==WATCH)watch(content);else summary(content);
     }
+    private String change(BigDecimal value,BigDecimal cost){
+        if(hidden())return MASK;
+        String pct=AssetLogic.changePercent(value,cost);
+        return m(value.subtract(cost))+(pct.isEmpty()?"":" · "+pct);
+    }
     private void summary(LinearLayout content){
         JSONObject d=data(),p=prices();Summary s=AssetLogic.summary(d,p);
         LinearLayout c=a.card(content),head=a.row();
@@ -125,9 +130,23 @@ final class AssetScreen {
         a.notice(c,"Sebelum utang dan biaya pencairan.");
         line(c,"Uang bebas",m(s.free),s.free>=0?MainActivity.MINT:MainActivity.RED,this::freeMoney);a.divider(c);
         line(c,"Tunai untuk tujuan",m(s.reservedCash),MainActivity.WHITE,()->a.openAssets(GOALS));
+        if(!s.positions.isEmpty()){
+            a.divider(c);
+            line(c,s.unpriced==0?"Nilai investasi":"Investasi terhitung",m(s.value),MainActivity.WHITE,null);
+            BigDecimal cost=BigDecimal.ZERO;
+            boolean known=true;
+            for(Pos pos:s.positions){known&=pos.known;cost=cost.add(pos.cost);}
+            line(c,"Modal tersisa",known?m(cost):"Belum lengkap",MainActivity.WHITE,null);
+            if(known&&s.unpriced==0){
+                BigDecimal diff=s.value.subtract(cost);
+                line(c,"Untung/rugi saat ini",change(s.value,cost),tint(diff),null);
+            }else a.notice(c,"Lengkapi harga dan modal untuk melihat selisih total.");
+        }
         for(Pos x:s.positions){
             a.divider(c);BigDecimal v=s.values.get(x.key);
             line(c,x.inst.name+" · "+u(x.qty,x.inst)+"\n"+AssetLogic.locName(d,x.loc),v==null?"Belum dinilai":m(v),v==null?MainActivity.MUTED:MainActivity.WHITE,()->detail(x.key,30));
+            if(v!=null&&x.known)a.notice(c,"Modal "+m(x.cost)+" · Selisih "+change(v,x.cost));
+            a.notice(c,price(PriceLogic.latest(p,x.inst,AssetLogic.basis(d,x.key)),x.inst));
         }
         a.gap(c,8);a.add(c,a.txt(checked(p),12,MainActivity.MUTED,false));a.gap(c,8);
         a.button(c,"+ Tambah",true,this::add);
@@ -136,14 +155,6 @@ final class AssetScreen {
         JSONObject g=AssetLogic.mainGoal(d);Plan plan=plan(g,p);
         c=a.card(content);a.add(c,a.txt(g.optString("name"),16,MainActivity.WHITE,true));a.gap(c,4);a.add(c,a.txt(sentence(g,plan),14,MainActivity.WHITE,false));
         a.gap(c,6);a.button(c,"Buka tujuan",false,()->a.openAssets(GOALS));
-        Result r=AssetLogic.recent(d,p,today(),30);
-        c=a.card(content);a.add(c,a.txt("Menabung dan pergerakan harga",16,MainActivity.WHITE,true));a.gap(c,4);
-        if(r==null)a.notice(c,s.positions.isEmpty()?"Muncul setelah ada aset dan harga dari dua hari berbeda.":"Belum bisa dipisahkan. Butuh harga di awal dan akhir periode, tanpa saldo awal di tengahnya.");
-        else{
-            a.add(c,a.txt("Nilai investasi "+(r.change.signum()<0?"turun ":"naik ")+m(r.change.abs())+".",15,MainActivity.WHITE,true));a.gap(c,3);
-            a.notice(c,m(r.deposits.abs())+(r.deposits.signum()<0?" keluar sebagai penjualan bersih":" berasal dari setoran baru")+" dan "+m(r.gain)+" dari hasil investasi setelah biaya "+m(r.fees)+".");
-            a.notice(c,"Sejak akhir "+day(r.start)+" sampai "+day(r.end)+(PriceStore.online(a)?" (sementara).":"."));
-        }
         transactions(content,null);
         c=a.card(content);String every=AssetReminder.every(a);
         a.add(c,a.txt("Pengingat privat",16,MainActivity.WHITE,true));
@@ -414,20 +425,9 @@ final class AssetScreen {
         line(c,"Jumlah",u(x.qty,i),MainActivity.WHITE,null);line(c,"Disimpan di",AssetLogic.locName(d,x.loc),MainActivity.WHITE,null);
         line(c,"Modal tersisa",x.known?m(x.cost):"Belum diketahui",MainActivity.WHITE,null);
         BigDecimal gain=value==null||!x.known?null:value.subtract(x.cost);
-        line(c,"Laba/rugi belum terealisasi",gain==null?"Belum diketahui":m(gain),tint(gain),null);
+        line(c,"Laba/rugi belum terealisasi",gain==null?"Belum diketahui":change(value,x.cost),tint(gain),null);
         line(c,"Laba/rugi sudah terealisasi",!x.realizedKnown?"Belum lengkap":m(x.realized),x.realizedKnown?tint(x.realized):MainActivity.MUTED,null);
         BigDecimal kept=AssetLogic.reservedAt(d,AssetLogic.unit(key));if(kept.signum()>0)line(c,"Dicadangkan untuk tujuan",u(kept,i),MainActivity.WHITE,null);
-        LinearLayout g=a.tile(s.body);a.gap(g,8);
-        tabs(g,new String[]{"7 hari","30 hari","1 tahun","Semua"},days==7?0:days==30?1:days==365?2:3,n->{s.dialog.dismiss();detail(key,new int[]{7,30,365,0}[n]);});
-        List<Point> points=AssetLogic.history(d,p,key,days==0?null:today().minusDays(days-1),today());
-        if(points.isEmpty())a.notice(g,"Belum ada harga pada rentang ini.");
-        else{
-            AssetChart chart=new AssetChart(a,points);Point first=points.get(0),last=points.get(points.size()-1);
-            chart.setContentDescription("Grafik nilai "+i.name+" sejak "+day(first.day)+", "+m(first.value)+" menjadi "+m(last.value));
-            g.addView(chart,new LinearLayout.LayoutParams(-1,a.dp(130)));
-            BigDecimal lo=first.value,hi=first.value;boolean copied=false;for(Point pt:points){lo=lo.min(pt.value);hi=hi.max(pt.value);copied|=pt.estimated;}
-            a.notice(g,"Titik pertama "+day(first.day)+" · terendah "+m(lo)+" · tertinggi "+m(hi)+(last.temporary?" · hari ini sementara":"")+(copied?" · abu-abu memakai harga hari lain":""));
-        }
         LinearLayout b=a.tile(s.body);a.gap(b,8);
         a.add(b,a.txt("Dasar harga: "+(basis.equals("auto")?"acuan online":"manual"),15,MainActivity.WHITE,true));a.gap(b,3);a.notice(b,price(q,i));
 

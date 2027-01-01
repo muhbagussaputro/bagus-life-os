@@ -7,7 +7,7 @@ import java.util.*;
 final class BackupLogic {
     static final String FORMAT="bagus-life-os-backup";
     static final int LIMIT=8_000_000;
-    static final String[] CORE={"schema","name","nameMigration","opening","walletOpening","weddingTarget","weddingDate","wake","bed","incomeGoal","dayDone","transactions","sleep",Logic.SESSION,"journal","habits","readiness","interests","catalog",AssetLogic.ROOT};
+    static final String[] CORE={"schema","name","nameMigration","opening","walletOpening","weddingTarget","weddingDate","wake","bed","incomeGoal","dayDone","transactions","sleep",Logic.SESSION,"journal","habits","readiness","interests","catalog",AssetLogic.ROOT,"dailyBudget"};
     static JSONObject copyFields(JSONObject source,String... keys)throws JSONException{
         JSONObject out=new JSONObject();for(String k:keys)if(source.has(k))out.put(k,source.get(k));return out;
     }
@@ -31,13 +31,14 @@ final class BackupLogic {
         JSONObject core=copyFields(ledger,CORE);validateLedger(core);
         JSONObject f=cleanFinance(finance,core);
         boolean assets=AssetLogic.used(core)||PriceLogic.hasData(prices);
-        JSONObject out=new JSONObject().put("format",FORMAT).put("version",assets?3:2).put("created",Instant.now().toString()).put("data",core).put("finance",f);
+        JSONObject out=new JSONObject().put("format",FORMAT).put("version",core.has("dailyBudget")?4:assets?3:2).put("created",Instant.now().toString()).put("data",core).put("finance",f);
         return assets?out.put("prices",PriceLogic.clean(prices,core)):out;
     }
     static Data parse(JSONObject doc)throws Exception{
         if(doc.has("format")){
-            if(!FORMAT.equals(doc.getString("format"))||(doc.getInt("version")!=2&&doc.getInt("version")!=3))throw new Exception("Format cadangan tidak didukung.");
+            if(!FORMAT.equals(doc.getString("format"))||(doc.getInt("version")!=2&&doc.getInt("version")!=3&&doc.getInt("version")!=4))throw new Exception("Format cadangan tidak didukung.");
             JSONObject core=copyFields(doc.getJSONObject("data"),CORE);validateLedger(core);
+            if((doc.getInt("version")==4)!=core.has("dailyBudget"))throw new Exception("Versi dan data anggaran tidak sesuai.");
             return new Data(core,cleanFinance(doc.getJSONObject("finance"),core),PriceLogic.clean(doc.optJSONObject("prices"),core),false);
         }
         JSONObject core=copyFields(doc,CORE);validateLedger(core);return new Data(core,null,PriceLogic.clean(null,core),true);
@@ -67,6 +68,11 @@ final class BackupLogic {
         return out;
     }
     static void validateLedger(JSONObject d)throws Exception{
+        if(d.has("dailyBudget")){
+            JSONObject plan=d.getJSONObject("dailyBudget");Logic.Budget.validate(plan);
+            Iterator<String> it=plan.getJSONObject("reserves").keys();
+            while(it.hasNext())if(!FinanceLogic.Catalog.known(d,"category",it.next()))throw new Exception("Kategori anggaran tidak ada.");
+        }
         if(d.getInt("schema")!=1)throw new Exception("Versi cadangan tidak didukung.");
         for(String k:new String[]{"habits","transactions","sleep"}){JSONArray a=d.getJSONArray(k);if(a.length()>25000)throw new Exception("Cadangan terlalu besar.");}
         d.getJSONObject("dayDone");d.getJSONObject("journal");

@@ -102,6 +102,11 @@ final class AssetLogic {
     /** Rounded only for display. */
     static long rupiah(BigDecimal v){return v.setScale(0,RoundingMode.HALF_UP).longValueExact();}
     static String money(BigDecimal v){long n=rupiah(v);return n<0?"−"+Logic.money(-n):Logic.money(n);}
+    static String changePercent(BigDecimal value,BigDecimal cost){
+        if(value==null||cost==null||cost.signum()<=0)return "";
+        return value.subtract(cost).movePointRight(2).divide(cost,2,RoundingMode.HALF_UP)
+            .stripTrailingZeros().toPlainString().replace('.',',')+"%";
+    }
     static String percent(BigDecimal part,long whole){
         if(whole<=0)return "—";
         return units(part.multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(whole),1,RoundingMode.HALF_UP))+"%";

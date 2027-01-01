@@ -86,11 +86,22 @@ public class MainActivity extends Activity {
         Store.put(store.data,"dayDone",new Store(this).map("dayDone"));
         if(tab<=2)render();
     };
+    private final Handler dayHandler=new Handler(Looper.getMainLooper());
+    private LocalDate shownDay;
+    private final Runnable dayCheck=new Runnable(){
+        public void run(){
+            LocalDate now=LocalDate.now();
+            if(!now.equals(shownDay)){shownDay=now;if(ready&&(tab==0||tab==2))render();}
+            dayHandler.postDelayed(this,30000);
+        }
+    };
     @Override protected void onStart(){
+        shownDay=LocalDate.now();dayHandler.postDelayed(dayCheck,30000);
         super.onStart();getSharedPreferences("lifeos",0).registerOnSharedPreferenceChangeListener(actions);
         FocusService.prefs(this).registerOnSharedPreferenceChangeListener(actions);
     }
     @Override protected void onStop(){
+        dayHandler.removeCallbacks(dayCheck);
         FocusService.prefs(this).unregisterOnSharedPreferenceChangeListener(actions);
         getSharedPreferences("lifeos",0).unregisterOnSharedPreferenceChangeListener(actions);super.onStop();
     }
@@ -250,6 +261,7 @@ public class MainActivity extends Activity {
         }));add(c,task);
     }
     void home(){
+        new BudgetScreen(this).render(content);
         sessionCard();
         LocalDate d=LocalDate.now();
         if(wide()){
@@ -366,6 +378,7 @@ public class MainActivity extends Activity {
     void finance(){
         moneyTabs();
         if(moneyAssets){assets.render(content);return;}
+        new BudgetScreen(this).render(content);
         long[] t=Logic.totals(store.data.optLong("opening"),store.arr("transactions"),Logic.today());
         LinearLayout c=card(content);add(c,txt("Saldo tersedia",14,MUTED,true));add(c,txt(cash(t[0]),31,t[0]>=0?MINT:RED,true));notice(c,"Saldo awal + pemasukan − pengeluaran − dana yang ditabung, termasuk beli dan jual aset.");
         LinearLayout a=row();metric(a,"Masuk hari ini",cash(t[2]),MINT);hgap(a,8);metric(a,"Keluar hari ini",cash(t[3]),RED);add(c,a);gap(c,10);button(c,"+ Masuk",false,()->txDialog(null,0));button(c,"+ Keluar",true,()->txDialog(null,1));button(c,"Transfer",false,this::transferEntry);
