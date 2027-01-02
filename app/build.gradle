@@ -2,12 +2,14 @@ plugins { id 'com.android.application' }
 android {
     namespace 'id.alexander.lifeos'
     compileSdk 35
+    testBuildType project.findProperty("instrumentBuild") ?: "debug"
+    buildToolsVersion "35.0.0"
     defaultConfig {
         applicationId 'id.alexander.lifeos'
         minSdk 26
         targetSdk 35
-        versionCode 15
-        versionName '1.10.0'
+        versionCode 17
+        versionName '1.10.1'
         testInstrumentationRunner 'id.alexander.lifeos.AssetDeviceTest'
     }
     compileOptions {

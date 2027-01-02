@@ -6,6 +6,16 @@ Baca entri pertama untuk melanjutkan pekerjaan. Baris dokumentasi tidak mengubah
 
 <!-- catatan-terbaru -->
 
+## 2027-01-02 · v1.10.1 · kode 17 · Sambungkan ulang layanan dan lanjutkan pemeriksaan pembayaran
+
+- **Permintaan** — Pemindaian tidak menghasilkan usulan meski izin ada dan notifikasi pembayaran masih tampil. Uji koneksi juga belum diterima.
+- **Hasil dan cara pakai** — Sebelumnya pemindaian berhenti saat koneksi belum tersedia. Android kini diminta menyambung ulang saat aplikasi dibuka atau koneksi putus jika deteksi dan akses aktif. Ketuk Uang → Sambungkan & periksa atau Atur → Deteksi notifikasi transaksi → Uji deteksi. Jika tersambung dalam 12 detik, tindakan yang diminta dilanjutkan sekali. Jika gagal, panduan Akses Android ditampilkan.
+- **Berkas** — `README.md`, `app/build.gradle`, `app/src/androidTest/java/id/alexander/lifeos/AssetDeviceTest.java`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/id/alexander/lifeos/MainActivity.java`, `app/src/main/java/id/alexander/lifeos/PaymentNotificationListener.java`, `build-apk.sh`, `tests/FinanceTest.java`
+- **Data dan izin** — Tidak menambah izin. Pemindaian tetap harus diminta, hanya untuk sumber terpilih dan notifikasi aktif berusia kurang dari 24 jam. Deteksi mati membatalkan permintaan. Usulan tetap menunggu konfirmasi. Pembayaran belanja tidak otomatis menandai makan siang.
+- **Pengujian** — 942 pemeriksaan JVM lulus. APK bertanda tangan lama diperbarui dari v1.10.0 di emulator Android 9 tanpa uninstall, berkas data sintetis sebelum dan sesudah identik. System UI emulator sempat macet dan peluncuran sempat timeout, peluncuran ulang berhasil. Sepuluh pemeriksaan instrumentasi pada profil uji terpisah lulus, termasuk sambungan Android dan notifikasi uji sungguhan. Sambung ulang, pemindaian, deduplikasi dan pembatalan memakai simulasi. Ulangi di emulator kosong dengan gradle -PinstrumentBuild=uji :app:assembleUji :app:assembleUjiAndroidTest, pasang kedua APK uji, izinkan akses notifikasi untuk aplikasi uji, jalankan adb shell am instrument -w -e step payments id.alexander.lifeos.uji.test/id.alexander.lifeos.AssetDeviceTest lalu cabut izin uji.
+- **Distribusi** — APK kandidat langsung Bagus-Life-OS-v1.10.1.apk, SHA-256 4c2ed5eccb9af404fe63ea50fa13bb379804a03e1b3c59a960651127b660c363. Sertifikat SHA-256 sama dengan v1.10.0. Belum di GitHub Releases. Dibuat terpisah dari fitur Drive.
+- **Sisa pekerjaan** — Periksa kembali di HP fisik beserta notifikasi dompet asli. Sebelum merilis v1.11.0, gabungkan perbaikan ini dan naikkan versionCode di atas 17. Pengujian OAuth tetap diperlukan.
+
 ## 2027-01-01 · Nonrilis · Aturan cadangan Google Drive pribadi
 
 - **Permintaan** — Temukan kembali data pribadi dari akun Google yang sama setelah ganti HP.

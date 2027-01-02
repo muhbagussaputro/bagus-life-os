@@ -27,7 +27,7 @@ public class AssetDeviceTest extends Instrumentation {
         Bundle out=new Bundle();
         try{
             if(!Build.FINGERPRINT.contains("generic")&&!Build.HARDWARE.matches("ranchu|goldfish"))throw new AssertionError("Hanya untuk emulator.");
-            if(step.equals("seed"))seed();else if(step.equals("ui"))ui();else if(step.equals("kept"))kept();else if(step.equals("live"))live();else if(step.equals("offline"))offline();else if(step.equals("midnight"))midnight();else if(step.equals("big"))big();else if(step.equals("chart"))chart();else throw new AssertionError(step);
+            if(step.equals("payments"))payments();else if(step.equals("seed"))seed();else if(step.equals("ui"))ui();else if(step.equals("kept"))kept();else if(step.equals("live"))live();else if(step.equals("offline"))offline();else if(step.equals("midnight"))midnight();else if(step.equals("big"))big();else if(step.equals("chart"))chart();else throw new AssertionError(step);
             log.append("TOTAL ").append(passed).append(" passed\n");
         }catch(Throwable t){StringWriter w=new StringWriter();t.printStackTrace(new PrintWriter(w));log.append("GAGAL ").append(w);if(a!=null)try{log.append("Layar: ").append(words());shot("gagal");}catch(Throwable ignored){}}
         out.putString(REPORT_KEY_STREAMRESULT,"\n"+log);finish(log.indexOf("GAGAL")<0?Activity.RESULT_OK:Activity.RESULT_CANCELED,out);
@@ -112,6 +112,63 @@ public class AssetDeviceTest extends Instrumentation {
 
     // ---------------------------------------------------------------- steps
     private static final String BRI="BRI / BRImo";
+    // Use a disposable .uji emulator profile with listener access granted.
+    private void payments()throws Exception{
+        Context c=ctx();
+        if(!c.getPackageName().endsWith(".uji"))throw new AssertionError("Paket uji saja");
+        ok(FinanceInbox.listenerAllowed(c),"akses Android terdeteksi");
+        FinanceInbox.channel(c);
+        FinanceInbox.prefs(c).edit().clear().commit();
+        String before=new Store(c).data.toString();
+        FinanceInbox.setCapture(c,true);
+        main(()->{PaymentNotificationListener.reconnect(c);return null;});
+        long until=SystemClock.elapsedRealtime()+20000;
+        while(!PaymentNotificationListener.linked()&&SystemClock.elapsedRealtime()<until)SystemClock.sleep(100);
+        ok(PaymentNotificationListener.linked(),"Android menyambungkan layanan uji");
+        main(()->{PaymentNotificationListener.test(c);return null;});
+        until=SystemClock.elapsedRealtime()+12000;
+        while(main(()->PaymentNotificationListener.lastProbe()).startsWith("Menunggu")&&SystemClock.elapsedRealtime()<until)SystemClock.sleep(100);
+        ok(main(()->PaymentNotificationListener.lastProbe()).startsWith("Uji berhasil"),"notifikasi simulasi benar-benar diterima");
+        ok(FinanceInbox.drafts(c).length()==0,"uji koneksi tanpa transaksi");
+        Notification n=new Notification.Builder(c,FinanceInbox.CHANNEL).setSmallIcon(R.drawable.ic_notice)
+            .setContentTitle("Successful Payment to Demo Store")
+            .setContentText("A payment of Rp34.500 has been paid to your linked account.").build();
+        StatusBarNotification row=new StatusBarNotification("com.shopeepay.id","com.shopeepay.id",31,"demo",10000,1,0,n,android.os.Process.myUserHandle(),System.currentTimeMillis());
+        class Sample extends PaymentNotificationListener{
+            int reads;
+            Sample(){attachBaseContext(c);}
+            public StatusBarNotification[] getActiveNotifications(){reads++;return new StatusBarNotification[]{row};}
+        }
+        Sample sample=main(()->{
+            Sample t=new Sample();
+            t.onListenerConnected();
+            t.onListenerDisconnected();
+            PaymentNotificationListener.scan(c);
+            PaymentNotificationListener.scan(c);
+            ok(!PaymentNotificationListener.linked(),"permintaan menunggu sambungan");
+            t.onListenerConnected();
+            return t;
+        });
+        until=SystemClock.elapsedRealtime()+10000;
+        while(!main(()->PaymentNotificationListener.diagnostic()).contains("Usulan baru 1")&&SystemClock.elapsedRealtime()<until)SystemClock.sleep(100);
+        JSONArray drafts=FinanceInbox.drafts(c);
+        ok(sample.reads==1&&drafts.length()==1,"dua ketukan menunggu diproses sekali");
+        ok(drafts.getJSONObject(0).getLong("amount")==34500&&drafts.getJSONObject(0).getString("type").equals("expense"),"nominal dan jenis benar");
+        main(()->{PaymentNotificationListener.scan(c);return null;});
+        until=SystemClock.elapsedRealtime()+10000;
+        while(!main(()->PaymentNotificationListener.diagnostic()).contains("Sudah dibaca 1")&&SystemClock.elapsedRealtime()<until)SystemClock.sleep(100);
+        ok(sample.reads==2&&FinanceInbox.drafts(c).length()==1,"pindai ulang tidak menggandakan");
+        main(()->{
+            sample.onListenerDisconnected();
+            PaymentNotificationListener.scan(c);
+            FinanceInbox.setCapture(c,false);
+            PaymentNotificationListener.clearDiagnostic();
+            sample.onListenerConnected();
+            return null;
+        });
+        ok(sample.reads==2&&"Deteksi mati".equals(PaymentNotificationListener.status(c)),"menonaktifkan deteksi membatalkan permintaan");
+        ok(before.equals(new Store(c).data.toString()),"saldo dan jurnal tidak berubah");
+    }
     private void seed()throws Exception{
         String today=AssetLogic.wib(Instant.now()).toString();
         JSONObject d=Store.defaults().put("name","Contoh").put("opening",4302000).put("walletOpening",new JSONObject().put(BRI,4302000)).put("weddingTarget",12000000).put("weddingDate",LocalDate.parse(today).plusYears(1).toString());

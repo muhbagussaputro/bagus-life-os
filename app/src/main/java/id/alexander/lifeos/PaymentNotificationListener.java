@@ -15,24 +15,56 @@ import java.time.*;
 public class PaymentNotificationListener extends NotificationListenerService {
     private static final String PROBE="lifeos.payment.probe";
     private static final int PROBE_ID=21;
-    private static volatile boolean connected;
     private static volatile PaymentNotificationListener current;
     private static final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private static final Handler main=new Handler(Looper.getMainLooper());
     private static volatile String diagnostic="";
     private static boolean scanning;
     static String diagnostic(){return diagnostic;}
-    static void clearDiagnostic(){diagnostic="";probeResult="";probeStart=0;}
+    // Android delivers listener callbacks on the main looper. Only remember
+    // explicit actions, never notification content, while waiting for a binding.
+    private static final int SCAN=1, PROBE_ACTION=2;
+    private static int pending;
+    private static Runnable timeout;
+    private static long lastAttempt=-30000, deadline;
+    private static final String HELP="Belum tersambung. Buka Akses Android, matikan lalu aktifkan lagi akses Bagus Life OS. Setelah tersambung, periksa notif aktif.";
+    private static boolean allowed(Context c){
+        return FinanceInbox.capture(c)&&FinanceInbox.listenerAllowed(c);
+    }
+    static boolean linked(){return current!=null;}
+    private static void cancelWait(){
+        if(timeout!=null)main.removeCallbacks(timeout);
+        timeout=null;pending=0;deadline=0;
+    }
+    static void clearDiagnostic(){cancelWait();diagnostic="";probeResult="";probeStart=0;}
+    static void reconnect(Context context){
+        Context c=context.getApplicationContext();
+        if(!allowed(c)){clearDiagnostic();return;}
+        if(!linked())waitForListener(c,0);
+    }
+    private static void waitForListener(Context c,int action){
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(timeout!=null&&now>=deadline)cancelWait();
+        if(timeout!=null){pending|=action;return;}
+        // Avoid repeated binds when Android or the device's power policy blocks us.
+        if(action==0&&now-lastAttempt<30000)return;
+        lastAttempt=now;deadline=now+12000;pending=action;probeResult="";probeStart=0;
+        diagnostic="Menyambungkan ke Android…";
+        timeout=()->{
+            cancelWait();
+            if(!linked()&&allowed(c)){diagnostic=HELP;refresh(c);}
+        };
+        try{
+            requestRebind(new android.content.ComponentName(c,PaymentNotificationListener.class));
+            main.postDelayed(timeout,12000);
+        }catch(RuntimeException ignored){cancelWait();diagnostic=HELP;}
+        refresh(c);
+    }
     static void scan(Context context){
         Context c=context.getApplicationContext();
         if(scanning||!FinanceInbox.capture(c)||!FinanceInbox.listenerAllowed(c))return;
         PaymentNotificationListener live=current;
-        if(live==null){
-            diagnostic="Layanan belum tersambung. Coba lagi setelah status aktif.";
-            try{requestRebind(new android.content.ComponentName(c,PaymentNotificationListener.class));}
-            catch(RuntimeException ignored){diagnostic="Periksa izin akses notifikasi Android.";}
-            refresh(c);return;
-        }
+        if(live==null){waitForListener(c,SCAN);return;}
         scanning=true;diagnostic="Memeriksa notifikasi yang masih tampil…";refresh(c);
         worker.execute(()->{
             String result;
@@ -56,7 +88,7 @@ public class PaymentNotificationListener extends NotificationListenerService {
                     (added>0?" • Buka Uang → Tinjau.":"");
             }catch(RuntimeException e){result="Pemeriksaan terhenti. Cek akses notifikasi lalu coba lagi.";}
             final String summary=result;
-            main.post(()->{scanning=false;if(FinanceInbox.capture(c)){diagnostic=summary;refresh(c);}});
+            main.post(()->{scanning=false;if(current==live&&allowed(c)){diagnostic=summary;refresh(c);}});
         });
     }
     private static long probeStart;
@@ -66,18 +98,37 @@ public class PaymentNotificationListener extends NotificationListenerService {
         c.getSharedPreferences("lifeos",0).edit().putLong("financeEvent",System.nanoTime()).apply();
     }
     @Override public void onListenerConnected(){
-        super.onListenerConnected();current=this;connected=true;refresh(this);
+        super.onListenerConnected();
+        current=this;
+        int actions=android.os.SystemClock.elapsedRealtime()<deadline?pending:0;
+        clearDiagnostic();
+        if(allowed(this)){
+            diagnostic="Tersambung. Ketuk Periksa notif aktif untuk memeriksa pembayaran sebelumnya.";
+            if((actions&SCAN)!=0)scan(this);
+            if((actions&PROBE_ACTION)!=0)test(this);
+        }
+        refresh(this);
     }
     @Override public void onListenerDisconnected(){
-        if(current==this){connected=false;current=null;refresh(this);}super.onListenerDisconnected();
+        super.onListenerDisconnected();
+        disconnected();
     }
     @Override public void onDestroy(){
-        if(current==this){connected=false;current=null;refresh(this);}super.onDestroy();
+        disconnected();super.onDestroy();
+    }
+    private void disconnected(){
+        if(current!=this)return;
+        current=null;
+        probeStart=0;probeResult="";
+        diagnostic=HELP;
+        Context c=getApplicationContext();
+        refresh(c);
+        main.post(()->reconnect(c));
     }
     static String status(Context c){
         if(!FinanceInbox.capture(c))return "Deteksi mati";
         if(!FinanceInbox.listenerAllowed(c))return "Akses belum diizinkan";
-        if(!connected)return "Layanan belum tersambung";
+        if(!linked())return timeout!=null?"Menyambungkan layanan…":"Layanan belum tersambung";
         if(FinanceInbox.enabledCount(c)==0)return "Pilih aplikasi sumber";
         if(FinanceInbox.drafts(c).length()>=200)return "Kotak usulan penuh";
         return "Deteksi aktif";
@@ -86,6 +137,7 @@ public class PaymentNotificationListener extends NotificationListenerService {
     static void test(Context context){
         Context c=context.getApplicationContext();
         if(!FinanceInbox.capture(c)||!FinanceInbox.listenerAllowed(c)||!Reminders.canPost(c,FinanceInbox.CHANNEL))return;
+        if(!linked()){waitForListener(c,PROBE_ACTION);return;}
         final long start=System.currentTimeMillis();
         probeStart=start;probeResult="Menunggu notifikasi uji…";
         Notification n=new Notification.Builder(c,FinanceInbox.CHANNEL)
@@ -115,7 +167,7 @@ public class PaymentNotificationListener extends NotificationListenerService {
             int result=process(sbn,false);
             if(result==0)return;
             main.post(()->{
-                if(!FinanceInbox.capture(this))return;
+                if(current!=this||!FinanceInbox.capture(this))return;
                 diagnostic=result==2?"Usulan baru tersedia di Uang → Tinjau.":result==3?"Notifikasi ini sudah diperiksa.":
                     result==4?"Usulan gagal disimpan. Cek kapasitas kotak usulan.":"Notifikasi dilewati. Format belum dikenali, ringkasan, atau disaring demi keamanan.";
                 if(result==2||result==4)refresh(this);

@@ -1,4 +1,4 @@
-# Bagus Life OS — v1.10.0
+# Bagus Life OS — v1.10.1
 
 ## Anggaran harian
 
@@ -60,7 +60,7 @@ Jika muncul “App was denied access”, Android belum memberi akses membaca not
 ## Transfer ShopeePay dan pemeriksaan ulang di versi 1.5.2
 
 1. Biarkan notifikasi transaksi di panel Android. Di Atur → Deteksi notifikasi transaksi, pilih Shopee dan ShopeePay. Periksa akses notifikasi, status layanan dan izin mengirim pemberitahuan.
-2. Ketuk **Periksa notif aktif**. Android hanya menyediakan notifikasi yang masih aktif. Life OS membatasi pemeriksaan pada aplikasi yang dipilih dan 24 jam terakhir. Jika layanan belum tersambung, tombol juga meminta Android menyambungkannya kembali. Coba lagi setelah status aktif.
+2. Ketuk **Periksa notif aktif**. Android hanya menyediakan notifikasi yang masih aktif. Life OS membatasi pemeriksaan pada aplikasi yang dipilih dan 24 jam terakhir. Saat terputus, ketuk **Sambungkan & periksa**. Jika Android menyambung dalam 12 detik, permintaan akan berjalan sekali. Bila belum tersambung, buka **Akses Android**, matikan lalu aktifkan kembali akses Bagus Life OS bila kamu setuju. Tunggu **Deteksi aktif** lalu periksa lagi. Membuka aplikasi hanya meminta sambungan, tanpa memindai riwayat.
 3. Buka Uang → Tinjau. Cocokkan dengan mutasi asli sebelum menyimpan. Pilih Pindah saldo untuk perpindahan uang antar akun sendiri, lalu atur sumber dan tujuan. Pastikan satu transfer hanya dicatat sekali jika Shopee dan bank mengirim notifikasi terpisah.
 
 Pemeriksaan ulang dapat menghasilkan usulan yang belum terbukti sukses. Tidak ada perubahan saldo otomatis. Notifikasi yang dihapus, disembunyikan sistem, atau tersaring tidak dapat dipulihkan lewat tombol ini. Jika perlu, catat manual dari riwayat resmi. Pemrosesan notifikasi keuangan berjalan di latar belakang. Hasil pemeriksaan berisi jumlah dan status tanpa isi pesan. Pengujian lokal memakai contoh sintetis.

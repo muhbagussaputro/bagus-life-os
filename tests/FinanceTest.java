@@ -32,6 +32,11 @@ public class FinanceTest {
         JSONObject q=notif("BRImo","BRI / BRImo","Pembayaran QRIS berhasil","Nominal Rp25.000,00. Saldo akhir Rp1.500.000,00");
         check(q!=null&&q.optLong("amount")==25000&&q.optString("type").equals("expense")&&q.optString("channel").equals("QRIS"),"BRImo QRIS amount, exclude balance");
         check(q.optString("account").equals("BRI / BRImo")&&!q.toString().contains("1.500.000"),"sanitized draft no remaining balance");
+        JSONObject linked=notif("ShopeePay","ShopeePay","Successful Payment to Demo Store","A payment of Rp34.500 has been paid to your linked account.");
+        check(linked!=null&&linked.optLong("amount")==34500&&"expense".equals(linked.optString("type")),"English linked merchant payment");
+        check(!linked.toString().contains("Demo Store")&&"ShopeePay".equals(linked.optString("account")),"no merchant identity in draft");
+        check(!FinanceLogic.hasMeal(new JSONArray().put(linked),DATE,"Makan siang"),"purchase alone is not a lunch");
+        check(notif("ShopeePay","ShopeePay","Successful Payment to Demo Store","Payment failed Rp34.500")==null,"ignore contradictory failure");
         JSONObject dana=notif("DANA","DANA","Top up berhasil","Isi saldo Rp50.000");
         check(dana!=null&&dana.optLong("amount")==50000&&dana.optString("type").equals("transfer")&&dana.optString("dest").equals("DANA")&&dana.optString("account").equals(FinanceLogic.UNKNOWN),"DANA top up treated as transfer into wallet");
         JSONObject incoming=notif("GoPay","GoPay","Transfer masuk berhasil","Kamu menerima uang sebesar Rp75.000");

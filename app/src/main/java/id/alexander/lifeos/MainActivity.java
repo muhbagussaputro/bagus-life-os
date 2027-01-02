@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
         FocusService.prefs(this).unregisterOnSharedPreferenceChangeListener(actions);
         getSharedPreferences("lifeos",0).unregisterOnSharedPreferenceChangeListener(actions);super.onStop();
     }
-    @Override protected void onResume(){super.onResume();if(ready){resumeOverlay();store.reload();render();handleLaunch();assets.catchUp();}}
+    @Override protected void onResume(){super.onResume();if(ready){PaymentNotificationListener.reconnect(this);resumeOverlay();store.reload();render();handleLaunch();assets.catchUp();}}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);resetScroll=true;tab=Math.max(0,Math.min(4,i.getIntExtra("tab",0)));habitDay=LocalDate.now();store.reload();render();handleLaunch();}
     void handleLaunch(){Intent i=getIntent();if(i.getBooleanExtra("assets",false)){i.removeExtra("assets");openAssets(AssetScreen.SUMMARY);return;}if(i.getBooleanExtra("routinePanel",false)){i.removeExtra("routinePanel");openSettings("Pengingat rutin");return;}if(Intent.ACTION_SEND.equals(i.getAction())){receiveReceipt(i);return;}if(i.getBooleanExtra("updateCheck",false)){i.removeExtra("updateCheck");openSettings("Pembaruan aplikasi");checkUpdate(true);return;}String draft=i.getStringExtra("draftId");int slot=i.getIntExtra("mealSlot",-1);i.removeExtra("draftId");i.removeExtra("mealSlot");if(draft!=null){JSONObject d=FinanceInbox.draft(this,draft);if(d!=null){tab=2;render();reviewDraft(d);}}else if(slot>=0&&slot<2){tab=2;render();mealEntry(slot);}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("pendingOverlay",pendingOverlay);b.putInt("tab",tab);b.putBoolean("moneyAssets",moneyAssets);b.putInt("assetTab",assetTab);b.putBoolean("pending",onlyPending);b.putInt("y",scrollPage==null?0:scrollPage.getScrollY());
@@ -390,7 +390,7 @@ public class MainActivity extends Activity {
         notice(c,PaymentNotificationListener.status(this)+"  ·  "+count+" menunggu");
         if(count>=200)notice(c,"Tinjau atau hapus usulan lama agar transaksi baru bisa diterima.");
         if(FinanceInbox.capture(this)&&FinanceInbox.listenerAllowed(this)){
-            button(c,"Periksa notif aktif",false,()->PaymentNotificationListener.scan(this));
+            button(c,PaymentNotificationListener.linked()?"Periksa notif aktif":"Sambungkan & periksa",false,()->PaymentNotificationListener.scan(this));
             String diagnostic=PaymentNotificationListener.diagnostic();
             if(!diagnostic.isEmpty())notice(c,diagnostic);
         }
@@ -1253,10 +1253,10 @@ public class MainActivity extends Activity {
                 "Android memberikan akses luas ke notifikasi. Life OS menyaring aplikasi yang kamu pilih di HP dan menyimpan usulan tanpa teks asli. Lanjutkan jika setuju.",
                 ()->{
                     FinanceInbox.setCapture(this,true);
-                    if(FinanceInbox.listenerAllowed(this))render();else openListener();
+                    if(FinanceInbox.listenerAllowed(this)){PaymentNotificationListener.reconnect(this);render();}else openListener();
                 }));
         }else{
-            button(c,"Periksa notif aktif",true,()->PaymentNotificationListener.scan(this));
+            button(c,PaymentNotificationListener.linked()?"Periksa notif aktif":"Sambungkan & periksa",true,()->PaymentNotificationListener.scan(this));
             notice(c,"Periksa ulang notifikasi aplikasi terpilih yang masih tampil dari 24 jam terakhir. Tidak mengubah saldo.");
             String diagnostic=PaymentNotificationListener.diagnostic();
             if(!diagnostic.isEmpty()){add(c,txt(diagnostic,14,MINT,true));gap(c,8);}
