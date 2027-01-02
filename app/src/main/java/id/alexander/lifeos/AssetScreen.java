@@ -34,9 +34,10 @@ final class AssetScreen {
     private JSONObject prices(){return PriceStore.read(a);}
     private static LocalDate today(){return AssetLogic.wib(Instant.now());}
     private static String day(String d){return LocalDate.parse(d).format(SHORT_DAY);}
-    void eye(LinearLayout row){
+    void eye(LinearLayout row){eye(row,MainActivity.MINT);}
+    void eye(LinearLayout row,int tint){
         boolean h=hidden();
-        row.addView(a.iconButton(h?LifeVisuals.EYE_OFF:LifeVisuals.EYE,h?"Tampilkan nominal":"Samarkan nominal",()->{
+        row.addView(a.iconButton(h?LifeVisuals.EYE_OFF:LifeVisuals.EYE,tint,h?"Tampilkan nominal":"Samarkan nominal",()->{
             AssetReminder.prefs(a).edit().putBoolean("hide",!h).apply();a.render();
         }));
     }

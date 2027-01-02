@@ -20,38 +20,71 @@ final class BudgetScreen {
     private String next(Logic.Budget b){
         return b.tomorrow==null?"Hari terakhir":"Besok "+a.cash(b.tomorrow)+" per hari";
     }
-    void render(LinearLayout parent){
+    private Button control(String label,boolean primary,Runnable action){
+        Button button=a.action(label,primary,action);
+        a.tintAction(button,primary?MainActivity.INK:0x60ffffff,primary?MainActivity.WHITE:MainActivity.INK,!primary);
+        return button;
+    }
+    private void figure(LinearLayout parent,String label,long value){
+        LinearLayout cell=a.vertical();
+        a.add(cell,a.txt(label,12,MainActivity.INK,false));
+        a.add(cell,a.amountLabel(a.cash(value),17,MainActivity.INK));
+        if(parent.getOrientation()==LinearLayout.VERTICAL)a.add(parent,cell);else a.weight(parent,cell);
+    }
+    void render(LinearLayout parent,long[] totals){
+        Logic.Budget budget=null;
+        boolean hidden=AssetScreen.hidden(a);
+        if(config!=null)try{budget=read(config,0);}catch(Exception ignored){}
+        final Logic.Budget b=budget;
+        long value=b==null?totals[0]:Math.min(b.remaining,b.todayLeft);
+        boolean over=!hidden&&value<0;
         LinearLayout c=a.card(parent),head=a.row();
-        a.weight(head,a.txt("ANGGARAN HARIAN",13,MainActivity.MINT,true));
-        a.assets.eye(head);a.add(c,head);
-        if(config==null){
-            a.notice(c,"Atur dana dan tanggal untuk melihat sisa belanja per hari. Gaji tidak perlu diisi.");
-            a.button(c,"Atur anggaran",true,this::edit);return;
+        c.setBackground(new LifeVisuals.BalanceSurface(a,over));
+        c.setPadding(a.dp(18),a.dp(5),a.dp(12),a.dp(10));
+        int ink=MainActivity.INK;
+        String label=b==null?"Saldo tersedia":hidden?"Anggaran harian":b.remaining<0?"Kekurangan periode ini":over?"Melebihi batas hari ini":"Sisa belanja hari ini";
+        a.icon(head,b==null?LifeVisuals.WALLET:LifeVisuals.TARGET,ink,18);a.hgap(head,7);
+        a.weight(head,a.txt(label,14,ink,true));
+        a.assets.eye(head,ink);
+        a.add(c,head);
+        a.add(c,a.amountLabel(a.cash(b==null?value:Math.abs(value)),34,ink));
+        a.gap(c,8);
+        if(b==null){
+            boolean stack=a.size()<330||a.getResources().getConfiguration().fontScale>1.25f;
+            LinearLayout metrics=stack?a.vertical():a.row();
+            figure(metrics,"Masuk hari ini",totals[2]);
+            if(stack)a.gap(metrics,5);else a.hgap(metrics,6);
+            figure(metrics,"Keluar hari ini",totals[3]);
+            a.add(c,metrics);a.gap(c,5);
+            if(config!=null)a.add(c,a.txt("Periksa periode dan nominal anggaran.",13,ink,true));
+            LinearLayout setup=a.row();
+            setup.addView(control("Atur anggaran",true,this::edit));
+            a.add(c,setup);
+            return;
         }
-        try{
-            Logic.Budget b=read(config,0);
-            boolean hidden=AssetScreen.hidden(a);
-            long room=Math.min(b.remaining,b.todayLeft);
-            String state=b.remaining<0?"Kurang untuk periode ini":room<0?"Lewat hari ini":"Sisa hari ini";
-            a.add(c,a.txt(hidden?"Anggaran":state,14,MainActivity.WHITE,true));
-            a.add(c,a.txt(a.cash(Math.abs(room)),a.compact()?23:29,hidden||room>=0?MainActivity.MINT:MainActivity.RED,true));
-            a.gap(c,6);
-            if(!hidden){
-                a.progress(c,b.limit>0?(int)Math.min(100,100.0*b.spent/b.limit):b.spent>0?100:0);
-                a.notice(c,"Terpakai "+a.cash(b.spent)+" dari "+a.cash(b.limit));
-                if(b.todayLeft<0)a.notice(c,"Batas terlewati. Tetap catat pengeluaran seperlunya.");
-                else if(b.limit>0&&b.spent>=b.limit*0.8)a.notice(c,"Sudah memakai setidaknya 80% jatah hari ini.");
-            }
-            a.notice(c,"Sisa periode "+a.cash(b.remaining)+" · "+b.days+" hari\n"+next(b));
-            a.notice(c,(config.optBoolean("cap")?"Dibatasi kas bebas":"Sesuai rencana · saldo belum diperiksa")+" · sampai "+b.end);
-            a.button(c,"Catat",true,()->a.txDialog(null,1));
-            a.button(c,"Coba beli",false,this::simulate);
-            a.button(c,"Rincian",false,()->details(b));
-        }catch(Exception e){a.notice(c,"Periksa periode dan nominal anggaran.");}
-        a.button(c,"Atur",false,this::edit);
+        if(!hidden){
+            int used=b.limit>0?(int)Math.min(100,100.0*b.spent/b.limit):b.spent>0?100:0;
+            ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);bar.setProgress(used);
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(over?0xffa73530:ink));
+            bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x33102b36));
+            c.addView(bar,new LinearLayout.LayoutParams(-1,a.dp(12)));
+            a.add(c,a.txt("Terpakai "+a.cash(b.spent)+" dari "+a.cash(b.limit),13,ink,true));
+            if(!over&&b.limit>0&&b.spent>=b.limit*0.8)a.add(c,a.txt("Sudah memakai setidaknya 80% jatah hari ini.",13,ink,true));
+            if(over)a.add(c,a.txt("Tetap catat pengeluaran seperlunya.",13,ink,true));
+        }
+        a.gap(c,4);
+        a.add(c,a.txt(next(b)+"  ·  "+b.days+" hari tersisa",13,ink,false));
+        a.gap(c,5);
+        ActionStrip actions=new ActionStrip(a);
+        actions.addView(control("Coba beli",true,this::simulate));
+        actions.addView(control("Rincian",false,()->details(b)));
+        actions.addView(control("Atur",false,this::edit));
+        a.add(c,actions);
     }
     private void details(Logic.Budget b){
-        StringBuilder s=new StringBuilder(b.start+" — "+b.end+"\nDana "+a.cash(config.optLong("fund"))+
+        StringBuilder s=new StringBuilder(b.start+" — "+b.end+
+            "\nSisa periode "+a.cash(b.remaining)+"\n"+(config.optBoolean("cap")?"Dibatasi kas bebas":"Sesuai rencana · saldo belum diperiksa")+"\nDana "+a.cash(config.optLong("fund"))+
             "\nDi luar belanja "+a.cash(config.optLong("fixed"))+"\nSisa pos khusus "+a.cash(b.held));
         for(Map.Entry<String,Long> p:b.reserves.entrySet())
             s.append("\n").append(a.labelOf("category",p.getKey())).append(" · ").append(a.cash(p.getValue()));

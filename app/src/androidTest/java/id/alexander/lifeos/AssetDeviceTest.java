@@ -27,7 +27,7 @@ public class AssetDeviceTest extends Instrumentation {
         Bundle out=new Bundle();
         try{
             if(!Build.FINGERPRINT.contains("generic")&&!Build.HARDWARE.matches("ranchu|goldfish"))throw new AssertionError("Hanya untuk emulator.");
-            if(step.equals("payments"))payments();else if(step.equals("seed"))seed();else if(step.equals("ui"))ui();else if(step.equals("kept"))kept();else if(step.equals("live"))live();else if(step.equals("offline"))offline();else if(step.equals("midnight"))midnight();else if(step.equals("big"))big();else if(step.equals("chart"))chart();else throw new AssertionError(step);
+            if(step.equals("dashboard"))dashboard();else if(step.equals("payments"))payments();else if(step.equals("seed"))seed();else if(step.equals("ui"))ui();else if(step.equals("kept"))kept();else if(step.equals("live"))live();else if(step.equals("offline"))offline();else if(step.equals("midnight"))midnight();else if(step.equals("big"))big();else if(step.equals("chart"))chart();else throw new AssertionError(step);
             log.append("TOTAL ").append(passed).append(" passed\n");
         }catch(Throwable t){StringWriter w=new StringWriter();t.printStackTrace(new PrintWriter(w));log.append("GAGAL ").append(w);if(a!=null)try{log.append("Layar: ").append(words());shot("gagal");}catch(Throwable ignored){}}
         out.putString(REPORT_KEY_STREAMRESULT,"\n"+log);finish(log.indexOf("GAGAL")<0?Activity.RESULT_OK:Activity.RESULT_CANCELED,out);
@@ -113,6 +113,38 @@ public class AssetDeviceTest extends Instrumentation {
     // ---------------------------------------------------------------- steps
     private static final String BRI="BRI / BRImo";
     // Use a disposable .uji emulator profile with listener access granted.
+    private void dashboard()throws Exception{
+        if(!ctx().getPackageName().endsWith(".uji"))throw new AssertionError("Paket uji saja");
+        AssetReminder.prefs(ctx()).edit().putBoolean("hide",false).commit();
+        JSONObject ledger=Store.defaults().put("opening",2400000);
+        String day=Logic.today();
+        ledger.getJSONArray("transactions").put(FinanceLogic.json("id","demo","date",day,"type","expense","amount",21500,"category","Umum","account","Cash","note","Contoh"));
+        SharedPreferences data=ctx().getSharedPreferences("lifeos",0);
+        data.edit().putString("data",ledger.toString()).commit();
+        open();
+        ok(has("Saldo tersedia")&&has("Rp2.378.500")&&has("Atur anggaran"),"saldo tanpa anggaran");
+        ok(has("Belanja")&&has("Jurnal")&&has("Tidur")&&has("Tren"),"empat pintasan");
+        JSONObject plan=FinanceLogic.json("fund",2000000,"fixed",0,"day",0,"cap",false,"start",day,"end",LocalDate.now().plusDays(24).toString(),"reserves",new JSONObject());
+        ledger.put("dailyBudget",plan);
+        main(()->{data.edit().putString("data",ledger.toString()).commit();a.store.reload();a.render();return null;});
+        waitForIdleSync();
+        ok(has("Sisa belanja hari ini")&&has("Rp58.500")&&has("Rp80.000"),"sisa dan batas harian");
+        shot("dashboard");
+        tap("Samarkan nominal");
+        ok(!has("Rp58.500")&&!has("Rp80.000")&&!has("Rp2.378.500"),"nominal tersembunyi");
+        tap("Uang");
+        ok(has("Usulan transaksi")&&has("Masuk")&&has("Keluar")&&has("Tempel")&&!has("Rp58.500"),"pintasan uang dan privasi");
+        tap("Tampilkan nominal");
+        ok(has("Rp58.500")&&has("Rp2.378.500"),"nominal kembali");
+        tap("Riwayat transaksi  ↓");
+        SystemClock.sleep(600);
+        ok(main(()->a.scrollPage.getScrollY()>0),"gulir ke riwayat");
+        plan.put("fund",500000);
+        main(()->{data.edit().putString("data",ledger.toString()).commit();a.store.reload();a.go(0);return null;});
+        waitForIdleSync();
+        ok(has("Melebihi batas hari ini")&&has("Rp1.500"),"nominal kelebihan belanja");
+        shot("over");
+    }
     private void payments()throws Exception{
         Context c=ctx();
         if(!c.getPackageName().endsWith(".uji"))throw new AssertionError("Paket uji saja");

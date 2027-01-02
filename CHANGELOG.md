@@ -6,6 +6,16 @@ Baca entri pertama untuk melanjutkan pekerjaan. Baris dokumentasi tidak mengubah
 
 <!-- catatan-terbaru -->
 
+## 2027-01-02 · v1.10.2 · kode 18 · Beranda, anggaran harian dan transaksi lebih ringkas
+
+- **Permintaan** — Perjelas anggaran harian dan tindakan utama, sekaligus sertakan perbaikan deteksi pembayaran dari v1.10.1 dalam satu rilis stabil.
+- **Hasil dan cara pakai** — Beranda menampilkan sisa belanja atau kelebihan hari ini, proyeksi besok dan pintasan Belanja, Jurnal, Tidur, Tren. Sebelum anggaran diatur, kartu menampilkan saldo. Ikon mata menyamarkan nominal. Tab Uang menonjolkan usulan, status deteksi, pintasan Masuk, Keluar, Transfer, Tempel dan akses ke riwayat. Jika layanan putus, pilih Sambungkan & periksa. Tinjau dan simpan usulan untuk memperbarui saldo.
+- **Berkas** — `README.md`, `app/build.gradle`, `app/src/androidTest/java/id/alexander/lifeos/AssetDeviceTest.java`, `app/src/main/AndroidManifest.xml`, `app/src/main/java/id/alexander/lifeos/AssetScreen.java`, `app/src/main/java/id/alexander/lifeos/BudgetScreen.java`, `app/src/main/java/id/alexander/lifeos/LifeVisuals.java`, `app/src/main/java/id/alexander/lifeos/MainActivity.java`, `build-apk.sh`
+- **Data dan izin** — Tidak menambah izin atau migrasi data. Akses notifikasi tetap opsional. Tidak menyertakan cadangan Google Drive.
+- **Pengujian** — 942 tes JVM lulus. Pada emulator Android 9, pembaruan APK rilis dari v1.10.1 tanpa uninstall mempertahankan berkas data uji identik. System UI emulator sempat macet. Varian uji terpisah lulus 8 pemeriksaan dashboard dan 10 pemeriksaan payments, termasuk pengiriman notifikasi sintetis lewat Android. Sambung ulang dan pemindaian menggunakan simulasi. Jalankan seperti v1.10.1, tambahkan langkah -e step dashboard.
+- **Distribusi** — Kandidat Bagus-Life-OS-v1.10.2.apk (209531 byte), SHA-256 fe7b7b0da61e7572faafed2c1438d6c53812920239994e5d4e30f07f2a9c32bb. Sertifikat rilis sama dengan v1.10.0. Periksa status publik melalui GitHub Releases.
+- **Sisa pekerjaan** — Validasi pada HP fisik dengan notifikasi pembayaran asli. Gabungkan perbaikan ini ke cabang Drive sebelum rilis berikut dan gunakan versionCode lebih besar dari 18.
+
 ## 2027-01-02 · v1.10.1 · kode 17 · Sambungkan ulang layanan dan lanjutkan pemeriksaan pembayaran
 
 - **Permintaan** — Pemindaian tidak menghasilkan usulan meski izin ada dan notifikasi pembayaran masih tampil. Uji koneksi juga belum diterima.

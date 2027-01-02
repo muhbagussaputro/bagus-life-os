@@ -13,7 +13,7 @@ import android.view.animation.DecelerateInterpolator;
 /** Resolution-independent line art, using a 24-unit grid. */
 final class LifeVisuals {
     static final int HOME=0, ROUTINE=1, WALLET=2, JOURNAL=3, SETTINGS=4,
-        WATCH=5, MOON=6, GRAPH=7, EDIT=8, DOWN=9, PLUS=10, UP=11, SPARK=12, EYE=13, EYE_OFF=14, COIN=15, TARGET=16;
+        WATCH=5, MOON=6, GRAPH=7, EDIT=8, DOWN=9, PLUS=10, UP=11, SPARK=12, EYE=13, EYE_OFF=14, COIN=15, TARGET=16, IN=17, OUT=18, SWAP=19;
     static View icon(Context context,int symbol,int color){
         return new View(context){
             final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -26,6 +26,13 @@ final class LifeVisuals {
                 p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setColor(color);
                 path.reset();
                 switch(symbol){
+                case IN:case OUT:
+                    if(symbol==IN)c.rotate(180,12,12);
+                    path.moveTo(5,19);path.lineTo(19,5);path.lineTo(8,5);
+                    path.moveTo(19,5);path.lineTo(19,16);break;
+                case SWAP:
+                    path.moveTo(3,8);path.lineTo(20,8);path.lineTo(16,4);
+                    path.moveTo(21,16);path.lineTo(4,16);path.lineTo(8,20);break;
                 case HOME:
                     path.moveTo(3,10);path.lineTo(12,2.8f);path.lineTo(21,10);path.lineTo(21,19);
                     path.quadTo(21,21,19,21);path.lineTo(5,21);path.quadTo(3,21,3,19);path.close();
@@ -75,6 +82,32 @@ final class LifeVisuals {
         GradientDrawable mask=(GradientDrawable)shape.getConstantState().newDrawable().mutate();
         mask.setColor(Color.WHITE);
         return new RippleDrawable(ColorStateList.valueOf(light?0x30123543:0x37c8fff6),shape,mask);
+    }
+    /** Curved linework confined to the right edge of the balance panel. */
+    static final class BalanceSurface extends GradientDrawable {
+        final Paint line=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path shape=new Path();
+        final float density;
+        BalanceSurface(Context c,boolean over){
+            super(Orientation.TL_BR,over?new int[]{0xffffe2d1,0xffffbdaa}:new int[]{0xffbcf5da,0xff82e7ce,0xff78d2d8});
+            density=c.getResources().getDisplayMetrics().density;
+            setCornerRadius(24*density);
+            line.setStyle(Paint.Style.STROKE);line.setStrokeWidth(density);line.setColor(0x1b06495a);
+        }
+        @Override public void draw(Canvas canvas){
+            super.draw(canvas);
+            Rect b=getBounds();float w=b.width(),h=b.height(),r=24*density;
+            int save=canvas.save();
+            shape.reset();shape.addRoundRect(b.left,b.top,b.right,b.bottom,r,r,Path.Direction.CW);
+            canvas.clipPath(shape);canvas.translate(b.right,b.top);
+            for(int i=0;i<17;i++){
+                float dx=(i-9)*density*6;
+                shape.reset();shape.moveTo(dx-20*density,-10*density);
+                shape.cubicTo(dx-130*density,h*.36f,dx+88*density,h*.52f,dx-Math.min(.36f*w,140*density),h+8*density);
+                canvas.drawPath(shape,line);
+            }
+            canvas.restoreToCount(save);
+        }
     }
     static final class Ring extends FrameLayout {
         final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);

@@ -42,10 +42,11 @@ public class MainActivity extends Activity {
         view.setBackground(LifeVisuals.touch(bg(color,radius),false));
         view.setContentDescription(desc);view.setFocusable(true);view.setOnClickListener(v->tap.run());
     }
-    LinearLayout iconButton(int symbol,String label,Runnable tap){
+    LinearLayout iconButton(int symbol,String label,Runnable tap){return iconButton(symbol,MINT,label,tap);}
+    LinearLayout iconButton(int symbol,int tint,String label,Runnable tap){
         LinearLayout b=row();b.setGravity(Gravity.CENTER);
         b.setMinimumWidth(dp(48));b.setMinimumHeight(dp(48));
-        icon(b,symbol,MINT,24);tappable(b,android.graphics.Color.TRANSPARENT,24,label,tap);
+        icon(b,symbol,tint,22);tappable(b,android.graphics.Color.TRANSPARENT,24,label,tap);
         return b;
     }
     static final String[] CATEGORIES={"Pagi","Kebersihan","Ibadah","Produktif","Kesehatan","Keuangan","Refleksi","Tidur","Lainnya"};
@@ -193,7 +194,7 @@ public class MainActivity extends Activity {
                 label.setGravity(Gravity.CENTER);add(item,label);
             }
             item.setTooltipText(TABS[i]);
-            tappable(item,selected?0xff20403f:CARD,17,TABS[i],()->go(n));weight(nav,item);
+            tappable(item,selected?0xff1e3b3d:CARD,16,TABS[i],()->go(n));weight(nav,item);
         }
         root.addView(nav,new LinearLayout.LayoutParams(-1,-2));
     }
@@ -201,7 +202,7 @@ public class MainActivity extends Activity {
         boolean same=shown==tab&&!resetScroll;
         int y=same&&scrollPage!=null?scrollPage.getScrollY():savedY;
         savedY=0;animateRing=!same;shown=tab;resetScroll=false;
-        root=vertical();root.setBackgroundColor(BG);
+        historyAnchor=null;root=vertical();root.setBackgroundColor(BG);
         root.setOnApplyWindowInsetsListener((view,insets)->{
             if(Build.VERSION.SDK_INT>=30){
                 android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
@@ -228,28 +229,42 @@ public class MainActivity extends Activity {
     void metric(LinearLayout l,String title,String value,int tint){
         LinearLayout m=vertical();m.setPadding(dp(12),dp(12),dp(12),dp(12));m.setBackground(bg(CARD2,13));add(m,txt(title,12,MUTED,false));gap(m,3);TextView amount=txt(value,compact()||value.length()>11?14:17,tint,true);add(m,amount);weight(l,m);
     }
+    TextView amountLabel(String value,int max,int color){
+        TextView t=txt(value,max,color,true);
+        t.setLetterSpacing(-.035f);t.setIncludeFontPadding(false);
+        // Keep the full rupiah value readable, even when wrapping is necessary.
+        if(value.length()>10){
+            float width=dp(Math.min(size(),640)-(max>20?76:90))/(max>20?1f:2f);
+            if(max<=20&&(size()<330||getResources().getConfiguration().fontScale>1.25f))width*=2;
+            float measured=t.getPaint().measureText(value);
+            if(measured>width)t.setTextSize(Math.max(max>20?19:13,max*width/measured));
+        }
+        return t;
+    }
     void quick(LinearLayout group,int symbol,String label,int tint,Runnable tap){
         LinearLayout item=vertical();item.setGravity(Gravity.CENTER);item.setMinimumHeight(dp(48));item.setPadding(dp(2),dp(5),dp(2),dp(5));
-        icon(item,symbol,tint,20);gap(item,3);
+        LinearLayout badge=row();badge.setGravity(Gravity.CENTER);
+        badge.setBackground(bg((tint&0x00ffffff)|0x25000000,16));
+        icon(badge,symbol,tint,22);item.addView(badge,new LinearLayout.LayoutParams(dp(44),dp(44)));gap(item,5);
         TextView title=txt(label,12,WHITE,true);title.setGravity(Gravity.CENTER);add(item,title);
-        tappable(item,CARD,13,label,tap);weight(group,item);
+        tappable(item,BG,13,label,tap);weight(group,item);
     }
     void focusCard(LinearLayout parent){
         LocalDate day=LocalDate.now();int[] p=store.progress(day);
         LinearLayout c=card(parent),line=row(),info=vertical();
-        int diameter=compact()?74:90;
+        int diameter=compact()?56:64;
         LifeVisuals.Ring ring=new LifeVisuals.Ring(this,p[1]==0?0:p[0]/(float)p[1],animateRing);
         TextView number=txt(pct(p),20,MINT,true);number.setGravity(Gravity.CENTER);
         number.setAutoSizeTextTypeUniformWithConfiguration(10,20,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         ring.addView(number,new FrameLayout.LayoutParams(dp(diameter-20),dp(diameter-20),Gravity.CENTER));
         line.addView(ring,new LinearLayout.LayoutParams(dp(diameter),dp(diameter)));hgap(line,14);
         add(info,txt("Rutinitas hari ini",17,WHITE,true));gap(info,3);
-        add(info,txt(p[0]+" dari "+p[1]+" selesai",14,MUTED,false));gap(info,5);
-        add(info,txt("Buka daftar  →",14,MINT,true));weight(line,info);add(c,line);
+        add(info,txt(p[0]+" dari "+p[1]+" selesai",14,MUTED,false));weight(line,info);
+        icon(line,LifeVisuals.OUT,MINT,18);add(c,line);
         tappable(line,CARD,14,"Rutinitas hari ini, "+p[0]+" dari "+p[1]+" selesai. Buka daftar",this::todayHabits);
         JSONObject next=Logic.firstPending(store.arr("habits"),store.map("dayDone").optJSONObject(day.toString()),day);
         if(next==null)return;
-        gap(c,14);divider(c);gap(c,10);LinearLayout task=row();LinearLayout desc=vertical();
+        gap(c,10);divider(c);gap(c,7);LinearLayout task=row();LinearLayout desc=vertical();
         add(desc,txt("Belum selesai  ·  "+next.optString("time"),12,MUTED,true));gap(desc,3);
         add(desc,txt(next.optString("title"),15,WHITE,true));weight(task,desc);hgap(task,6);
         task.addView(iconButton(LifeVisuals.ROUTINE,"Tandai selesai, "+next.optString("title"),()->{
@@ -260,29 +275,49 @@ public class MainActivity extends Activity {
             render();
         }));add(c,task);
     }
+    void balanceSummary(long[] totals){
+        LinearLayout c=card(content),head=row();
+        weight(head,txt("Saldo tersedia",14,MUTED,true));assets.eye(head);add(c,head);
+        add(c,amountLabel(cash(totals[0]),26,totals[0]>=0?WHITE:RED));gap(c,10);
+        LinearLayout r=row();
+        metric(r,"Masuk hari ini",cash(totals[2]),MINT);hgap(r,8);
+        metric(r,"Keluar hari ini",cash(totals[3]),RED);add(c,r);
+    }
+    LinearLayout shortcuts(){
+        LinearLayout r=row();add(content,r);gap(content,12);return r;
+    }
     void home(){
-        new BudgetScreen(this).render(content);
+        long[] t=Logic.totals(store.data.optLong("opening"),store.arr("transactions"),Logic.today());
+        new BudgetScreen(this).render(content,t);
         sessionCard();
         LocalDate d=LocalDate.now();
+        LinearLayout shortcuts=shortcuts();
+        quick(shortcuts,LifeVisuals.WALLET,"Belanja",0xffffbf95,()->txDialog(null,1));
+        quick(shortcuts,LifeVisuals.EDIT,"Jurnal",MINT,()->{journalDay=LocalDate.now();journalDialog();});
+        quick(shortcuts,LifeVisuals.MOON,"Tidur",0xffc3b3ff,()->sleepDialog(null));
+        quick(shortcuts,LifeVisuals.GRAPH,"Tren",0xff95caff,()->report(30));
+        int pending=FinanceInbox.drafts(this).length();
+        if(pending>0){
+            LinearLayout card=card(content),inbox=row();
+            weight(inbox,txt(pending+" transaksi menunggu konfirmasi",15,WHITE,true));
+            inbox.addView(action("Tinjau",true,this::inboxDialog));add(card,inbox);
+        }
         if(wide()){
             LinearLayout group=row(),left=vertical(),right=vertical();group.setGravity(Gravity.TOP);
             weight(group,left);hgap(group,14);weight(group,right);add(content,group);
-            inspirationCard(left);focusCard(right);
-        }else{inspirationCard(content);focusCard(content);}
-        LinearLayout shortcuts=row();
-        quick(shortcuts,LifeVisuals.WALLET,"Belanja",0xffffc89c,()->txDialog(null,1));hgap(shortcuts,7);
-        quick(shortcuts,LifeVisuals.EDIT,"Jurnal",MINT,()->{journalDay=LocalDate.now();journalDialog();});hgap(shortcuts,7);
-        quick(shortcuts,LifeVisuals.MOON,"Tidur",0xffbfbaff,()->sleepDialog(null));hgap(shortcuts,7);
-        quick(shortcuts,LifeVisuals.GRAPH,"Tren",0xff95caff,()->report(30));add(content,shortcuts);gap(content,14);
+            focusCard(left);inspirationCard(right);
+        }else{focusCard(content);inspirationCard(content);}
         LinearLayout c,a;
         int enabled=0;JSONArray hh=store.arr("habits");for(int i=0;i<hh.length();i++)if(hh.optJSONObject(i).optBoolean("notify"))enabled++;
         if(enabled==0||!Reminders.canPost(this,Reminders.CHANNEL)){
             c=card(content);add(c,txt("Jadikan rutinitas otomatis",16,WHITE,true));notice(c,"Aktifkan pengingat dan izinkan notifikasi dari HP.");button(c,"Siapkan pengingat",true,()->openSettings("Pengingat rutin"));
         }
         assets.home(content);
-        long[] t=Logic.totals(store.data.optLong("opening"),store.arr("transactions"),Logic.today());
-        c=card(content);add(c,txt("Saldo uang tersedia",13,MUTED,true));add(c,txt(cash(t[0]),29,t[0]>=0?MINT:RED,true));gap(c,10);a=row();metric(a,"Masuk hari ini",cash(t[2]),MINT);hgap(a,8);metric(a,"Keluar hari ini",cash(t[3]),RED);add(c,a);gap(c,10);button(c,"+ Masuk",false,()->txDialog(null,0));button(c,"+ Keluar",true,()->txDialog(null,1));button(c,"Transfer",false,this::transferEntry);
-        int pending=FinanceInbox.drafts(this).length();if(pending>0){c=card(content);add(c,txt(pending+" transaksi menunggu konfirmasi",16,MINT,true));button(c,"Tinjau usulan",true,this::inboxDialog);}
+        if(store.data.has("dailyBudget"))balanceSummary(t);
+        LinearLayout payments=card(content);
+        add(payments,txt("Catat uang",16,WHITE,true));
+        button(payments,"+ Masuk",false,()->txDialog(null,0));
+        button(payments,"+ Keluar",true,()->txDialog(null,1));button(payments,"Transfer",false,this::transferEntry);
         mealCard(content);
         c=card(content);add(c,txt("Dana pernikahan",14,MUTED,true));add(c,txt(cash(t[1]),24,WHITE,true));weddingReserve(c);long target=store.data.optLong("weddingTarget");if(target>0){add(c,txt("Target "+cash(target)+" · "+store.data.optString("weddingDate"),12,MUTED,false));progress(c,(int)Math.max(0,Math.min(100,100.0*t[1]/target)));}else notice(c,"Target belum diatur. Tentukan sendiri di Pengaturan.");gap(c,9);JSONObject rr=readiness();int completed=0;for(int j=0;j<READINESS.length;j++)if(rr.optBoolean(""+j))completed++;notice(c,"Kesiapan pribadi "+completed+" / "+READINESS.length+" checklist");button(c,"Atur target",false,this::goalDialog);button(c,"Kesiapan",false,this::readinessDialog);
         c=card(content);LinearLayout sleep=row();weight(sleep,txt("Ritme tidur",14,MUTED,true));sleep.addView(action(store.data.has(Logic.SESSION)?"Lihat sesi":"+ Catat",false,()->sleepDialog(null)));add(c,sleep);add(c,txt(store.data.optString("bed")+"  →  "+store.data.optString("wake"),23,WHITE,true));gap(c,6);long minutes=sleepOn(d.toString());notice(c,"Tidur tercatat hari ini: "+formatMinutes(minutes));
@@ -375,29 +410,42 @@ public class MainActivity extends Activity {
         }
         add(content,r);gap(content,10);
     }
+    View historyAnchor;
     void finance(){
         moneyTabs();
         if(moneyAssets){assets.render(content);return;}
-        new BudgetScreen(this).render(content);
         long[] t=Logic.totals(store.data.optLong("opening"),store.arr("transactions"),Logic.today());
-        LinearLayout c=card(content);add(c,txt("Saldo tersedia",14,MUTED,true));add(c,txt(cash(t[0]),31,t[0]>=0?MINT:RED,true));notice(c,"Saldo awal + pemasukan − pengeluaran − dana yang ditabung, termasuk beli dan jual aset.");
-        LinearLayout a=row();metric(a,"Masuk hari ini",cash(t[2]),MINT);hgap(a,8);metric(a,"Keluar hari ini",cash(t[3]),RED);add(c,a);gap(c,10);button(c,"+ Masuk",false,()->txDialog(null,0));button(c,"+ Keluar",true,()->txDialog(null,1));button(c,"Transfer",false,this::transferEntry);
-        c=card(content);LinearLayout inbox=row();
+        new BudgetScreen(this).render(content,t);
+        LinearLayout a=shortcuts();
+        quick(a,LifeVisuals.IN,"Masuk",MINT,()->txDialog(null,0));
+        quick(a,LifeVisuals.OUT,"Keluar",0xffffbb96,()->txDialog(null,1));
+        quick(a,LifeVisuals.SWAP,"Transfer",0xffadbdff,this::transferEntry);
+        quick(a,LifeVisuals.JOURNAL,"Tempel",0xffa7d9ff,this::importDialog);
+        LinearLayout c=card(content),inbox=row();
         int count=FinanceInbox.drafts(this).length();
         weight(inbox,txt("Usulan transaksi",17,WHITE,true));
         inbox.addView(iconButton(LifeVisuals.SETTINGS,"Atur deteksi pembayaran",()->openSettings("Deteksi notifikasi transaksi")));
         add(c,inbox);
-        notice(c,PaymentNotificationListener.status(this)+"  ·  "+count+" menunggu");
+        LinearLayout state=row();
+        boolean active=FinanceInbox.capture(this)&&FinanceInbox.listenerAllowed(this)&&PaymentNotificationListener.linked();
+        View dot=new View(this);dot.setBackground(bg(active?MINT:0xffffc48b,5));
+        state.addView(dot,new LinearLayout.LayoutParams(dp(8),dp(8)));hgap(state,7);
+        weight(state,txt(PaymentNotificationListener.status(this),13,active?MINT:0xffffc48b,true));
+        state.addView(txt(count+" menunggu",12,MUTED,false));add(c,state);gap(c,5);
+        if(count>0)button(c,"Tinjau ("+count+")",true,this::inboxDialog);
         if(count>=200)notice(c,"Tinjau atau hapus usulan lama agar transaksi baru bisa diterima.");
         if(FinanceInbox.capture(this)&&FinanceInbox.listenerAllowed(this)){
             button(c,PaymentNotificationListener.linked()?"Periksa notif aktif":"Sambungkan & periksa",false,()->PaymentNotificationListener.scan(this));
             String diagnostic=PaymentNotificationListener.diagnostic();
             if(!diagnostic.isEmpty())notice(c,diagnostic);
         }
-        if(count>0)button(c,"Tinjau ("+count+")",true,this::inboxDialog);
         else button(c,"Atur deteksi",false,()->openSettings("Deteksi notifikasi transaksi"));
-        button(c,"Tempel catatan",false,this::importDialog);
-        notice(c,"Tanpa notifikasi? Bagikan bukti ke Bagus Life OS atau pilih Transfer di atas.");
+        if(store.data.has("dailyBudget"))balanceSummary(t);
+        LinearLayout jump=row();
+        jump.addView(action("Riwayat transaksi  ↓",false,()->{
+            if(historyAnchor!=null)scrollPage.smoothScrollTo(0,historyAnchor.getTop());
+        }));
+        add(content,jump);
         LinearLayout manage=card(content);
         add(manage,txt("Kelola pilihan",16,WHITE,true));
         for(String kind:Catalog.GROUPS)button(manage,groupTitle(kind),false,()->catalogPicker(kind,null));
@@ -424,6 +472,7 @@ public class MainActivity extends Activity {
         section("Ringkasan bulan ini",null,"");String prefix=YearMonth.now().toString();long income=0,expense=0;JSONArray arr=store.arr("transactions");List<JSONObject> list=new ArrayList<>();
         for(int i=0;i<arr.length();i++){JSONObject o=arr.optJSONObject(i);list.add(o);if(o.optString("date").startsWith(prefix)){if(o.optString("type").equals("income"))income+=o.optLong("amount");if(o.optString("type").equals("expense"))expense+=o.optLong("amount");}}
         c=card(content);a=row();metric(a,"Pemasukan",cash(income),MINT);hgap(a,8);metric(a,"Pengeluaran",cash(expense),RED);add(c,a);gap(c,10);add(c,txt("Selisih  "+cash(income-expense),16,income>=expense?MINT:RED,true));long goal=store.data.optLong("incomeGoal");if(goal>0){notice(c,"Target pemasukan "+cash(goal));progress(c,(int)Math.max(0,Math.min(100,100.0*income/goal)));}
+        historyAnchor=new View(this);content.addView(historyAnchor,new LinearLayout.LayoutParams(1,1));
         section("Riwayat transaksi",()->txDialog(null,0),"+ Catat");
         for(JSONObject record:list){
             if(record.optInt("parser")<2&&(!record.optString("originId").isEmpty()||"Impor teks".equals(record.optString("source")))){
@@ -1108,19 +1157,19 @@ public class MainActivity extends Activity {
     void inspirationCard(LinearLayout parent){
         String[] q=Inspiration.today(this);if(q==null)return;
         LinearLayout c=card(parent),top=row();
-        GradientDrawable sky=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xffbaf4dc,0xffa9e4e8,0xffb5caff});
+        GradientDrawable sky=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff2e2c50,0xff222b47,0xff1b2c40});
         sky.setCornerRadius(dp(24));c.setBackground(sky);
-        icon(top,LifeVisuals.SPARK,INK,20);hgap(top,7);
-        TextView topic=txt(q[0].toUpperCase(new Locale("id","ID")),11,INK,true);topic.setLetterSpacing(.1f);weight(top,topic);
-        Button edit=action("Minat",false,this::interestDialog);tintAction(edit,0x50ffffff,INK,true);top.addView(edit);add(c,top);
-        gap(c,1);TextView quote=txt(q[2],compact()?18:21,INK,true);quote.setLineSpacing(dp(2),1f);
+        icon(top,LifeVisuals.SPARK,0xffcabdff,20);hgap(top,7);
+        TextView topic=txt(q[0].toUpperCase(new Locale("id","ID")),11,0xffcabdff,true);topic.setLetterSpacing(.1f);weight(top,topic);
+        Button edit=action("Minat",false,this::interestDialog);tintAction(edit,0x19ffffff,WHITE,false);top.addView(edit);add(c,top);
+        gap(c,1);TextView quote=txt(q[2],compact()?16:18,WHITE,true);quote.setLineSpacing(dp(2),1f);
         quote.setLetterSpacing(-.015f);add(c,quote);gap(c,3);
         LinearLayout byline=row();
-        TextView author=txt("Parafrasa dari "+q[1]+"  ↗",13,INK,false);author.setMinimumHeight(dp(48));author.setGravity(Gravity.CENTER_VERTICAL);
+        TextView author=txt("Parafrasa dari "+q[1]+"  ↗",13,MUTED,false);author.setMinimumHeight(dp(48));author.setGravity(Gravity.CENTER_VERTICAL);
         author.setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(Growth.source(q[1]))));}catch(Exception e){show("Browser tidak tersedia.");}});
         weight(byline,author);hgap(byline,8);
         Button write=action("Refleksi",false,()->{journalDay=LocalDate.now();journalEditor(q[3]);});
-        tintAction(write,INK,WHITE,false);byline.addView(write);add(c,byline);
+        tintAction(write,0xffcec5ff,INK,true);byline.addView(write);add(c,byline);
     }
     void growthCard(){
         LinearLayout panel=card(content);add(panel,txt("Perkembanganmu",18,WHITE,true));gap(panel,6);
